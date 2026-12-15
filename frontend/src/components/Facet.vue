@@ -92,13 +92,14 @@ h2 .quiet {
 .line {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
   gap: 10px;
 }
 
+/* A long name wraps onto more lines, so all of it can be read. Tool names have no spaces to break at. */
 .name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .track {
