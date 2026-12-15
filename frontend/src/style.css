@@ -1,33 +1,25 @@
-/* Colors: the dataviz reference palette. Every chart has one series, so marks use one hue. */
+/* A desk lamp on a dark desk: a petrol ground, paper-white ink, and one amber light for the data. */
 :root {
-  color-scheme: light;
-  --page: #f9f9f9;
-  --surface: #ffffff;
-  --text-primary: #191919;
-  --text-secondary: #666666;
-  --grid: #e7e7e7;
-  --baseline: #c2c2c2;
-  --border: rgba(11, 11, 11, 0.1);
-  --series: #257de0;
-  --series-hover: #519ced;
-  --muted-mark: #c2c2c2;
-  --warning: #fbb315;
-}
+  color-scheme: dark;
+  --ground: #0f2a2e;
+  --raised: #153840;
+  --line: #23505a;
+  --ink: #efe7d6;
+  --ink-soft: #9db5b3;
+  --lamp: #f5b83d;
+  --lamp-strong: #ffd277;
+  --mark-quiet: #3b6a70;
+  --alert: #ff9a76;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --page: #0b0b0b;
-    --surface: #191919;
-    --text-primary: #efefef;
-    --text-secondary: #9c9c9c;
-    --grid: #303030;
-    --baseline: #474747;
-    --border: rgba(255, 255, 255, 0.1);
-    --series: #338ced;
-    --series-hover: #6aabf1;
-    --muted-mark: #474747;
-  }
+  --display: "Fraunces Variable", "Noto Serif TC", "PMingLiU", serif;
+  --text: "IBM Plex Sans", "Microsoft JhengHei", "PingFang TC", sans-serif;
+
+  /* Type scale, ratio 1.25 from 13px. */
+  --size-small: 11.5px;
+  --size-text: 13px;
+  --size-lead: 16px;
+  --size-figure: 25px;
+  --size-title: 31px;
 }
 
 * {
@@ -35,12 +27,19 @@
 }
 
 html,
+body,
+#app {
+  height: 100%;
+}
+
 body {
   margin: 0;
-  background: var(--page);
-  color: var(--text-primary);
-  font-family: system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", sans-serif;
-  font-size: 13px;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--text);
+  font-size: var(--size-text);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
 }
 
 button,
@@ -50,24 +49,17 @@ select {
   color: inherit;
 }
 
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 12px 14px;
+button {
+  cursor: pointer;
 }
 
-.card h2 {
-  margin: 0 0 10px;
-  font-size: 13px;
-  font-weight: 600;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+:focus-visible {
+  outline: 2px solid var(--lamp);
+  outline-offset: 2px;
 }
 
-.secondary {
-  color: var(--text-secondary);
+.soft {
+  color: var(--ink-soft);
 }
 
 .num {
@@ -76,57 +68,55 @@ select {
   white-space: nowrap;
 }
 
-.link {
+/* A plain text button: for the small actions beside a heading. */
+.quiet {
   border: 0;
   background: none;
   padding: 0;
-  color: var(--text-secondary);
-  cursor: pointer;
+  color: var(--ink-soft);
   text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
 }
 
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-th,
-td {
-  padding: 4px 8px;
-  border-bottom: 1px solid var(--grid);
-  text-align: left;
-}
-
-th {
-  color: var(--text-secondary);
-  font-weight: 500;
+.quiet:hover {
+  color: var(--ink);
+  text-decoration-color: var(--ink-soft);
 }
 
 /* One tooltip for every chart: the value leads, the label follows. */
 .tooltip {
   position: fixed;
-  z-index: 10;
+  z-index: 30;
   pointer-events: none;
-  background: var(--surface);
-  border: 1px solid var(--baseline);
+  background: var(--raised);
+  border: 1px solid var(--line);
   border-radius: 6px;
-  padding: 8px 10px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
-  min-width: 170px;
+  padding: 9px 12px;
+  box-shadow: 0 10px 28px rgba(3, 14, 16, 0.55);
+  min-width: 190px;
 }
 
 .tooltip h3 {
   margin: 0 0 6px;
-  font-size: 12px;
+  font-size: var(--size-text);
   font-weight: 600;
 }
 
 .tooltip div {
   display: flex;
   justify-content: space-between;
-  gap: 16px;
+  gap: 18px;
 }
 
 .tooltip b {
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
 }

@@ -1,54 +1,51 @@
 <script lang="ts" setup>
-import {onMounted, reactive, ref, watch} from 'vue'
+import {computed, onMounted, reactive, ref, watch} from 'vue'
 import {Breakdown, Refresh, Sessions, SkippedCount, Totals} from '../wailsjs/go/main/App'
 import {store} from '../wailsjs/go/models'
-import BarPanel from './components/BarPanel.vue'
-import DayChart from './components/DayChart.vue'
-import SessionList from './components/SessionList.vue'
+import Facet from './components/Facet.vue'
+import SessionDrawer from './components/SessionDrawer.vue'
+import SessionLedger from './components/SessionLedger.vue'
+import Timeline from './components/Timeline.vue'
 import {
-  dimensions, emptyFilter, exact, type Filter, localDay, type ListField, type MeasureKey, type Measures, measures,
-  type Row, short, toggle, tooltip, without,
+  dimensions, emptyFilter, exact, type Filter, type ListField, localDay, type MeasureKey, measureLabel,
+  type Measures, measures, type Row, short, sourceLabel, sources, toggle, tooltip, without, withoutDates,
 } from './usage'
 
-// The one filter state that every chart shares.
+// The one filter state that everything on the screen shares.
 const filter = reactive<Filter>(emptyFilter())
 const measure = ref<MeasureKey>('output')
 
 const totals = ref<Measures | null>(null)
 const byDay = ref<Row[]>([])
+const dayDomain = ref({first: '', last: ''}) // the first and the last day of all the data
 const byDimension = reactive<Record<string, Row[]>>({})
 const sessions = ref<store.SessionRow[]>([])
 const skipped = ref(0)
+const open = ref<store.SessionRow | null>(null)
 
 const loading = ref(true)
-const status = ref('匯入來源資料中...')
+const importing = ref(true)
+const status = ref('')
 const error = ref('')
 
 const presets = [
-  {label: '全部', days: 0},
   {label: '今天', days: 1},
-  {label: '最近 7 天', days: 7},
-  {label: '最近 30 天', days: 30},
-  {label: '最近 90 天', days: 90},
+  {label: '7 天', days: 7},
+  {label: '30 天', days: 30},
+  {label: '90 天', days: 90},
 ]
 
 function setPreset(days: number) {
-  filter.to = ''
-  if (days === 0) {
-    filter.from = ''
-    return
-  }
   const from = new Date()
   from.setDate(from.getDate() - (days - 1))
   filter.from = localDay(from)
+  filter.to = ''
 }
 
-// The three sources are always offered, also one that has no data yet.
-const sources = [
-  {key: 'claude-code', label: 'Claude Code'},
-  {key: 'codex', label: 'Codex'},
-  {key: 'antigravity', label: 'Antigravity'},
-]
+function setRange(from: string, to: string) {
+  filter.from = from
+  filter.to = to
+}
 
 // Show one source alone. key '' shows all of them.
 function showSource(key: string) {
@@ -57,16 +54,31 @@ function showSource(key: string) {
 
 const isSource = (key: string) => key ? filter.sources.length === 1 && filter.sources[0] === key : filter.sources.length === 0
 
-function pickDay(day: string) {
-  filter.from = day
-  filter.to = day
-}
-
 function clearAll() {
   Object.assign(filter, emptyFilter())
 }
 
-const isFiltered = () => filter.from !== '' || filter.to !== '' || dimensions.some(d => filter[d.field].length > 0)
+// Every active filter as a chip that removes it.
+const chips = computed(() => {
+  const out: { label: string, remove: () => void }[] = []
+  if (filter.from || filter.to) {
+    const label = filter.from && filter.to
+        ? (filter.from === filter.to ? filter.from : `${filter.from} 到 ${filter.to}`)
+        : filter.from ? `${filter.from} 之後` : `${filter.to} 之前`
+    out.push({label, remove: () => setRange('', '')})
+  }
+  for (const d of dimensions) {
+    for (const key of filter[d.field]) {
+      out.push({
+        label: `${d.label}: ${d.name === 'source' ? sourceLabel(key) : key}`,
+        remove: () => toggle(filter, d.field, key),
+      })
+    }
+  }
+  return out
+})
+
+const onlyCodex = computed(() => filter.sources.length === 1 && filter.sources[0] === 'codex')
 
 let latest = 0
 
@@ -75,9 +87,10 @@ async function load() {
   loading.value = true
   try {
     const snapshot: Filter = JSON.parse(JSON.stringify(filter))
-    const [total, days, skippedCount, sessionRows, ...perDimension] = await Promise.all([
+    const [total, days, allDays, skippedCount, sessionRows, ...perDimension] = await Promise.all([
       Totals(snapshot),
-      Breakdown(snapshot, 'day'),
+      Breakdown(withoutDates(snapshot), 'day'),
+      Breakdown(emptyFilter(), 'day'),
       SkippedCount(),
       Sessions(snapshot),
       ...dimensions.map(d => Breakdown(without(snapshot, d.field), d.name)),
@@ -85,9 +98,13 @@ async function load() {
     if (mine !== latest) return // a newer filter is already loading
     totals.value = total
     byDay.value = days
+    const known = allDays.map(r => r.key).filter(key => /^\d{4}-/.test(key))
+    dayDomain.value = {first: known[0] ?? '', last: known[known.length - 1] ?? ''}
     skipped.value = skippedCount
     sessions.value = sessionRows
     dimensions.forEach((d, i) => byDimension[d.name] = perDimension[i])
+    // The open session may not be in the new list.
+    if (open.value && !sessionRows.some(s => s.id === open.value!.id)) open.value = null
     error.value = ''
   } catch (e) {
     error.value = String(e)
@@ -97,17 +114,17 @@ async function load() {
 }
 
 async function refresh() {
-  loading.value = true
-  status.value = '匯入來源資料中...'
+  importing.value = true
   try {
     const summary = await Refresh()
-    const problems = summary.errors?.length ?? 0
-    status.value = `已匯入: 讀取 ${summary.filesRead} 個檔案, 新增 ${exact(summary.requestsAdded)} 個 request`
-        + (problems ? `, ${problems} 個檔案無法讀取` : '')
+    const unread = summary.errors?.length ?? 0
+    status.value = (summary.requestsAdded ? `已匯入 ${exact(summary.requestsAdded)} 個新 request` : '已匯入, 沒有新資料')
+        + (unread ? `. ${unread} 個檔案無法讀取, 下次匯入會再試` : '')
   } catch (e) {
     error.value = String(e)
-    status.value = '匯入失敗'
+    status.value = ''
   }
+  importing.value = false
   await load()
 }
 
@@ -119,176 +136,352 @@ const onClear = (field: ListField) => filter[field] = []
 </script>
 
 <template>
-  <main>
-    <header>
+  <div class="app">
+    <header class="top">
       <h1>Session Detective</h1>
-      <span class="secondary">{{ status }}</span>
-      <span v-if="skipped" class="warning" title="無法解析而被跳過的來源紀錄">⚠ 跳過 {{ exact(skipped) }} 筆無法解析的紀錄</span>
-      <button :disabled="loading" @click="refresh">重新匯入</button>
+      <div aria-label="Source" class="segmented" role="group">
+        <button :aria-pressed="isSource('')" @click="showSource('')">全部</button>
+        <button v-for="s in sources" :key="s.key" :aria-pressed="isSource(s.key)" @click="showSource(s.key)">{{ s.label }}</button>
+      </div>
+      <p class="status soft">
+        <span v-if="importing">匯入中</span>
+        <span v-else>{{ status }}</span>
+        <span v-if="skipped" class="skipped" title="這些來源紀錄的格式無法解析. 其他資料已照常匯入.">有 {{ exact(skipped) }} 筆紀錄無法解析, 已跳過</span>
+      </p>
+      <button :disabled="importing" class="refresh" @click="refresh">重新匯入</button>
     </header>
 
-    <p v-if="error" class="error">錯誤: {{ error }}</p>
+    <p v-if="error" class="error">發生錯誤: {{ error }}</p>
 
-    <!-- Filters: one row above everything they scope, the date range first. -->
-    <nav class="filters">
-      <span aria-label="Source" class="group" role="group">
-        <button :aria-pressed="isSource('')" :class="{active: isSource('')}" class="preset" @click="showSource('')">全部 source</button>
-        <button v-for="s in sources" :key="s.key" :aria-pressed="isSource(s.key)" :class="{active: isSource(s.key)}"
-                class="preset" @click="showSource(s.key)">{{ s.label }}</button>
-      </span>
-      <span class="group">
-        <button v-for="p in presets" :key="p.label" class="preset" @click="setPreset(p.days)">{{ p.label }}</button>
-      </span>
-      <label>從 <input v-model="filter.from" type="date"></label>
-      <label>到 <input v-model="filter.to" type="date"></label>
-      <label>Measure
-        <select v-model="measure">
-          <option v-for="m in measures" :key="m.key" :value="m.key">{{ m.label }}</option>
-        </select>
-      </label>
-      <button v-if="isFiltered()" class="link" @click="clearAll">清除全部篩選</button>
-    </nav>
-
-    <!-- While data reloads, the previous render stays at reduced opacity. -->
-    <div :class="{stale: loading}" class="content">
-      <section v-if="totals" class="tiles">
-        <button v-for="m in measures" :key="m.key" :class="{active: measure === m.key}" class="card tile"
-                @click="measure = m.key">
-          <span class="secondary">{{ m.label }}</span>
-          <strong :title="exact(totals[m.key])">{{ short(totals[m.key]) }}</strong>
+    <section :class="{stale: loading}" class="overview">
+      <!-- The six measures. The chosen one is what every chart draws. -->
+      <div aria-label="Measure" class="measures" role="group">
+        <button v-for="m in measures" :key="m.key" :aria-pressed="measure === m.key" @click="measure = m.key">
+          <strong :title="totals ? exact(totals[m.key]) : ''">{{ totals ? short(totals[m.key]) : '0' }}</strong>
+          <span>{{ m.label }}</span>
         </button>
-      </section>
-
-      <DayChart :measure="measure" :rows="byDay" @pick="pickDay"/>
-
-      <div class="grid">
-        <BarPanel v-for="d in dimensions" :key="d.name" :measure="measure" :ranked="d.name !== 'effort' && d.name !== 'cliVersion'"
-                  :rows="byDimension[d.name] ?? []" :selected="filter[d.field]" :title="d.label"
-                  @clear="onClear(d.field)" @toggle="onToggle(d.field, $event)"/>
       </div>
 
-      <SessionList :sessions="sessions"/>
+      <div class="timeline-head">
+        <h2>每天的 {{ measureLabel(measure) }}</h2>
+        <span class="soft hint">在圖上拖曳可以選取日期範圍</span>
+        <span class="dates">
+          <button v-for="p in presets" :key="p.label" class="preset" @click="setPreset(p.days)">{{ p.label }}</button>
+          <label><span class="soft">從</span> <input v-model="filter.from" type="date"></label>
+          <label><span class="soft">到</span> <input v-model="filter.to" type="date"></label>
+        </span>
+      </div>
+      <Timeline :first="dayDomain.first" :from="filter.from" :last="dayDomain.last" :measure="measure" :rows="byDay"
+                :to="filter.to" @select="setRange"/>
+    </section>
+
+    <div :class="{stale: loading}" class="body">
+      <nav aria-label="篩選" class="rail">
+        <Facet v-for="d in dimensions" :key="d.name" :measure="measure"
+               :ranked="d.name !== 'effort' && d.name !== 'cliVersion'" :rows="byDimension[d.name] ?? []"
+               :selected="filter[d.field]" :title="d.label"
+               @clear="onClear(d.field)" @toggle="onToggle(d.field, $event)"/>
+      </nav>
+
+      <main>
+        <div class="main-head">
+          <h2>{{ exact(sessions.length) }} 個 session<span v-if="sessions.length >= 500" class="soft">, 只列出最近的 500 個</span></h2>
+          <div v-if="chips.length" class="chips">
+            <button v-for="c in chips" :key="c.label" :aria-label="'移除篩選 ' + c.label" class="chip" @click="c.remove">
+              {{ c.label }}<span aria-hidden="true">×</span>
+            </button>
+            <button class="quiet" @click="clearAll">清除全部篩選</button>
+          </div>
+        </div>
+
+        <SessionLedger v-if="sessions.length" :open-id="open?.id ?? ''" :sessions="sessions" @open="open = $event"/>
+
+        <div v-else-if="!loading" class="empty">
+          <template v-if="onlyCodex && chips.length === 1">
+            <h3>這台電腦沒有 Codex 的本機 session 資料</h3>
+            <p class="soft">Codex CLI 會把 session 寫在 <code>~/.codex/sessions</code>. 那個資料夾有檔案之後, 按「重新匯入」.</p>
+          </template>
+          <template v-else-if="chips.length">
+            <h3>沒有 session 符合這些篩選</h3>
+            <p><button class="preset" @click="clearAll">清除全部篩選</button></p>
+          </template>
+          <template v-else>
+            <h3>還沒有任何資料</h3>
+            <p class="soft">按「重新匯入」讀取 Claude Code, Codex 和 Antigravity 在這台電腦上的 session.</p>
+          </template>
+        </div>
+      </main>
     </div>
+
+    <SessionDrawer v-if="open" :session="open" @close="open = null"/>
 
     <div v-if="tooltip.visible && tooltip.row" :style="{left: tooltip.x + 'px', top: tooltip.y + 'px'}" class="tooltip">
       <h3>{{ tooltip.title }}</h3>
       <div v-for="m in measures" :key="m.key">
-        <span class="secondary">{{ m.label }}</span>
+        <span class="soft">{{ m.label }}</span>
         <b>{{ exact(tooltip.row[m.key]) }}</b>
       </div>
     </div>
-  </main>
+  </div>
 </template>
 
 <style scoped>
-main {
-  padding: 14px 18px 28px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+.app {
+  min-height: 100%;
+  padding: 20px 28px 40px;
 }
 
-header {
+/* ---- top bar ---- */
+.top {
   display: flex;
-  align-items: baseline;
-  gap: 14px;
+  align-items: center;
+  gap: 22px;
 }
 
 h1 {
   margin: 0;
-  font-size: 18px;
+  font-family: var(--display);
+  font-size: var(--size-title);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1;
 }
 
-header button {
-  margin-left: auto;
+.segmented {
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 2px;
 }
 
-.warning::first-letter {
-  color: var(--warning);
+.segmented button {
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  padding: 5px 14px;
+  color: var(--ink-soft);
+}
+
+.segmented button:hover {
+  color: var(--ink);
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--lamp);
+  color: #1c1503;
+  font-weight: 600;
+}
+
+.status {
+  margin: 0 0 0 auto;
+  display: flex;
+  gap: 16px;
+  text-align: right;
+}
+
+.skipped {
+  cursor: help;
+  text-decoration: underline dotted var(--alert);
+  text-underline-offset: 3px;
+}
+
+.refresh,
+.preset,
+.dates input {
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 5px 12px;
+}
+
+.refresh:hover,
+.preset:hover {
+  border-color: var(--ink-soft);
+}
+
+.refresh:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .error {
-  margin: 0;
-  color: #dc3c3d;
+  margin: 14px 0 0;
+  color: var(--alert);
 }
 
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px;
-}
-
-.group {
-  display: flex;
-  gap: 4px;
-}
-
-.preset,
-header button,
-.filters input,
-.filters select {
-  background: var(--surface);
-  border: 1px solid var(--baseline);
-  border-radius: 6px;
-  padding: 4px 10px;
-  cursor: pointer;
-}
-
-/* The selected source: an outline in the series color, and the label stays in the text color. */
-.preset.active {
-  border-color: var(--series);
-  box-shadow: inset 0 0 0 1px var(--series);
-  font-weight: 600;
-}
-
-.content {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+/* ---- overview: the measures and the timeline ---- */
+.overview,
+.body {
   transition: opacity 0.15s;
 }
 
+/* While data reloads, the previous render stays at reduced opacity. */
 .stale {
-  opacity: 0.55;
+  opacity: 0.6;
 }
 
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 12px;
+.measures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 34px;
+  margin-top: 26px;
 }
 
-.tile {
+.measures button {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  align-items: flex-start;
+  gap: 1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  padding: 0 0 7px;
+  color: var(--ink-soft);
   text-align: left;
-  cursor: pointer;
 }
 
-.tile strong {
-  font-size: 22px;
+.measures strong {
+  font-family: var(--display);
+  font-size: var(--size-figure);
+  font-weight: 500;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.measures button:hover {
+  border-bottom-color: var(--line);
+}
+
+.measures button[aria-pressed="true"] {
+  border-bottom-color: var(--lamp);
+  color: var(--ink);
+}
+
+.measures button[aria-pressed="true"] strong {
+  color: var(--lamp-strong);
+}
+
+.timeline-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 24px 0 2px;
+}
+
+h2 {
+  margin: 0;
+  font-size: var(--size-lead);
   font-weight: 600;
 }
 
-.tile.active {
-  border-color: var(--series);
-  box-shadow: inset 0 0 0 1px var(--series);
+h2 .soft {
+  font-weight: 400;
+  font-size: var(--size-text);
 }
 
-.grid {
+.dates {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dates label {
+  margin-left: 8px;
+}
+
+.dates input {
+  padding: 4px 8px;
+}
+
+/* ---- body: the facets beside the sessions ---- */
+.body {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 0 40px;
+  margin-top: 26px;
 }
 
-/* Five panels: three in the first row, two in the second. */
-.grid > * {
-  grid-column: span 2;
+.rail {
+  align-self: start;
 }
 
-.grid > :nth-child(n + 4) {
-  grid-column: span 3;
+main {
+  min-width: 0;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+
+.main-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-bottom: 14px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--lamp);
+  border-radius: 999px;
+  background: rgba(245, 184, 61, 0.1);
+  padding: 2px 8px 2px 12px;
+}
+
+.chip span {
+  font-size: 15px;
+  line-height: 1;
+  color: var(--lamp);
+}
+
+.chip:hover {
+  background: rgba(245, 184, 61, 0.22);
+}
+
+.chips .quiet {
+  margin-left: 6px;
+}
+
+.empty {
+  padding: 46px 0;
+  max-width: 56ch;
+}
+
+.empty h3 {
+  margin: 0 0 8px;
+  font-family: var(--display);
+  font-size: var(--size-figure);
+  font-weight: 500;
+}
+
+.empty p {
+  margin: 0;
+}
+
+code {
+  font-family: inherit;
+  background: var(--raised);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+
+@media (max-width: 900px) {
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hint {
+    display: none;
+  }
 }
 </style>
