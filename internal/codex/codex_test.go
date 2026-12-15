@@ -138,3 +138,30 @@ func TestParseLeavesAnIncompleteLastLine(t *testing.T) {
 		t.Errorf("requests = %d, skipped = %d; want 1, 0", len(res.Requests), len(res.Skipped))
 	}
 }
+
+func item(payload string) string {
+	return `{"timestamp":"2026-12-15T02:00:03.000Z","type":"response_item","payload":` + payload + "}\n"
+}
+
+func TestParseGivesToolCallsToTheRequestThatClosesTheirResponse(t *testing.T) {
+	res := parse(t, meta+turn("m", "high")+
+		item(`{"type":"message","role":"assistant"}`)+ // line 3: no tool call
+		item(`{"type":"function_call","name":"shell","arguments":"{}","call_id":"call_1"}`)+ // line 4
+		item(`{"type":"local_shell_call","call_id":"call_2","status":"completed"}`)+ // line 5
+		tokenCount(5, 100, last)+ // line 6: the request of the two calls above
+		item(`{"type":"custom_tool_call","name":"apply_patch","input":"..."}`)+ // line 7: no call_id
+		item(`{"type":"function_call_output","call_id":"call_1","output":"ok"}`)+ // line 8: an output is no call
+		tokenCount(9, 200, last)+ // line 9
+		item(`{"type":"function_call","name":"shell","call_id":"call_9"}`)) // line 10: no request after it
+	want := []store.ToolCall{
+		{ID: "call_1", Source: store.SourceCodex, RequestID: "t1:6", Name: "shell"},
+		{ID: "call_2", Source: store.SourceCodex, RequestID: "t1:6", Name: "local_shell"},
+		{ID: "t1:7", Source: store.SourceCodex, RequestID: "t1:9", Name: "apply_patch"},
+	}
+	if !slices.Equal(res.Tools, want) {
+		t.Errorf("tools = %+v\nwant %+v", res.Tools, want)
+	}
+	if len(res.Skipped) != 0 {
+		t.Errorf("skipped = %+v, want none", res.Skipped)
+	}
+}

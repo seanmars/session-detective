@@ -249,3 +249,57 @@ func TestInsertRequestsKeepsAnAgentThatIsAlreadyStored(t *testing.T) {
 		t.Errorf("agent = %q, err = %v; want Explore", agent, err)
 	}
 }
+
+func TestInsertToolCallsStoresEachCallOnce(t *testing.T) {
+	s := open(t)
+	calls := []ToolCall{
+		{ID: "toolu_1", Source: SourceClaudeCode, RequestID: "a", Name: "Bash"},
+		{ID: "toolu_2", Source: SourceClaudeCode, RequestID: "a", Name: "Read"},
+	}
+	for range 2 {
+		if err := s.InsertToolCalls(calls); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var rows int
+	var id, request string
+	if err := s.db.QueryRow(`SELECT count(*), min(id), min(request_id) FROM tool_call`).Scan(&rows, &id, &request); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 2 || id != "claude-code:toolu_1" || request != "claude-code:a" {
+		t.Errorf("rows = %d, id = %q, request = %q", rows, id, request)
+	}
+}
+
+func TestAStoreFromBeforeToolCallsReadsItsSourcesAgain(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.SetMaxOpenConns(1)
+	t.Cleanup(func() { db.Close() })
+	if _, err := db.Exec(oldSchema); err != nil {
+		t.Fatal(err)
+	}
+	if err := setUp(db); err != nil {
+		t.Fatal(err)
+	}
+	s := &Store{db: db}
+	if w, _ := s.Watermark("a.jsonl"); w != (Watermark{}) {
+		t.Errorf("watermark = %+v, want it cleared", w)
+	}
+	if err := s.InsertToolCalls([]ToolCall{{ID: "t", Source: SourceClaudeCode, RequestID: "a", Name: "Bash"}}); err != nil {
+		t.Errorf("the tool_call table must exist after the upgrade: %v", err)
+	}
+
+	// A store that is up to date keeps its watermarks.
+	if err := s.SetWatermark("a.jsonl", Watermark{Offset: 7}); err != nil {
+		t.Fatal(err)
+	}
+	if err := setUp(db); err != nil {
+		t.Fatal(err)
+	}
+	if w, _ := s.Watermark("a.jsonl"); w.Offset != 7 {
+		t.Errorf("watermark = %+v, want it kept", w)
+	}
+}

@@ -248,6 +248,18 @@ func TestIngestReadsTheAgentTypeOfASubagentTranscript(t *testing.T) {
 	}
 }
 
+func TestIngestStoresToolCallsOnce(t *testing.T) {
+	e := newEnv(t)
+	toolRecord := strings.Replace(claudeLine(1), `"model":`, `"content":[{"type":"tool_use","id":"toolu_1","name":"Bash","input":{}}],"model":`, 1)
+	e.write(transcript, claudeLine(1)+toolRecord)
+	e.run()
+	e.add(transcript, claudeLine(2))
+	e.run()
+	if n := e.query(`SELECT count(*) FROM tool_call JOIN request ON request.id = tool_call.request_id WHERE name = 'Bash'`); n != 1 {
+		t.Errorf("Bash calls that join a request = %d, want 1", n)
+	}
+}
+
 func codexTokenCount(total int) string {
 	return fmt.Sprintf(`{"timestamp":"2026-12-15T02:00:05.000Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":%d},"last_token_usage":{"input_tokens":100,"cached_input_tokens":80,"output_tokens":12}}}}`, total) + "\n"
 }

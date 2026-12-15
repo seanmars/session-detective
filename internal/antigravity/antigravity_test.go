@@ -48,11 +48,17 @@ func step(seconds uint64, responseID string) []byte {
 	return join(lenDelimited(1, vint(1, seconds)), lenDelimited(9, str(11, responseID)))
 }
 
+// toolStep builds the metadata of a step of type 132: the name of the tool it calls.
+func toolStep(name string) []byte { return lenDelimited(4, str(2, name)) }
+
 type fixture struct {
 	gens      [][]byte
-	steps     [][]byte
+	steps     [][]byte // generation steps (type 15)
+	sequence  []any    // steps in order, each from step() or toolCall(); used in place of steps
 	workspace string
 }
+
+type toolCall string
 
 func open(t *testing.T, f fixture) *sql.DB {
 	t.Helper()
@@ -76,6 +82,13 @@ func open(t *testing.T, f fixture) *sql.DB {
 	}
 	for i, blob := range f.steps {
 		exec(`INSERT INTO steps VALUES (?, 15, ?)`, i, blob)
+	}
+	for i, s := range f.sequence {
+		if name, isTool := s.(toolCall); isTool {
+			exec(`INSERT INTO steps VALUES (?, 132, ?)`, i, toolStep(string(name)))
+		} else {
+			exec(`INSERT INTO steps VALUES (?, 15, ?)`, i, s.([]byte))
+		}
 	}
 	if f.workspace != "" {
 		exec(`INSERT INTO trajectory_metadata_blob VALUES (1, ?)`, lenDelimited(1, str(1, f.workspace)))
@@ -236,5 +249,31 @@ func TestVarintDoesNotReadAFixedField(t *testing.T) {
 	}
 	if got := msg.varint(3); !got.Valid || got.Int64 != 7 {
 		t.Errorf("varint(3) = %+v, want 7", got)
+	}
+}
+
+func TestParseGivesAToolStepToTheGenerationBeforeIt(t *testing.T) {
+	res := mustParse(t, fixture{
+		gens: [][]byte{gen(usage("resp-1"), sentinel), gen(usage("resp-2"), sentinel)},
+		sequence: []any{
+			toolCall("read_file"), // 0: before any generation, so it has no request
+			step(1797300050, "resp-1"),
+			toolCall("run_command"), // 2
+			toolCall("read_file"),   // 3
+			step(1797300100, "resp-2"),
+			toolCall("generate_image"), // 5
+		},
+	})
+	want := []store.ToolCall{
+		{ID: "conv-1:2", Source: store.SourceAntigravity, RequestID: "resp-1", Name: "run_command"},
+		{ID: "conv-1:3", Source: store.SourceAntigravity, RequestID: "resp-1", Name: "read_file"},
+		{ID: "conv-1:5", Source: store.SourceAntigravity, RequestID: "resp-2", Name: "generate_image"},
+	}
+	if !slices.Equal(res.Tools, want) {
+		t.Errorf("tools = %+v\nwant %+v", res.Tools, want)
+	}
+	// The generation steps still give the requests their time.
+	if got := res.Requests[1].Time; !got.Equal(time.Unix(1797300100, 0)) {
+		t.Errorf("resp-2 time = %v", got)
 	}
 }

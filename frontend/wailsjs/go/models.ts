@@ -63,6 +63,7 @@ export namespace store {
 	    efforts: string[];
 	    cliVersions: string[];
 	    agents: string[];
+	    tools: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new Filter(source);
@@ -77,6 +78,7 @@ export namespace store {
 	        this.efforts = source["efforts"];
 	        this.cliVersions = source["cliVersions"];
 	        this.agents = source["agents"];
+	        this.tools = source["tools"];
 	    }
 	}
 	export class Measures {
@@ -125,10 +127,27 @@ export namespace store {
 	        this.cacheRead = source["cacheRead"];
 	    }
 	}
+	export class ToolRow {
+	    key: string;
+	    calls: number;
+	    sessions: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ToolRow(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.key = source["key"];
+	        this.calls = source["calls"];
+	        this.sessions = source["sessions"];
+	    }
+	}
 	export class SessionDetail {
 	    self: Measures;
 	    withSubagents: Measures;
 	    rows: DetailRow[];
+	    tools: ToolRow[];
 	
 	    static createFrom(source: any = {}) {
 	        return new SessionDetail(source);
@@ -139,6 +158,7 @@ export namespace store {
 	        this.self = this.convertValues(source["self"], Measures);
 	        this.withSubagents = this.convertValues(source["withSubagents"], Measures);
 	        this.rows = this.convertValues(source["rows"], DetailRow);
+	        this.tools = this.convertValues(source["tools"], ToolRow);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

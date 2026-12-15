@@ -95,6 +95,36 @@ func TestParseSetsTheAgentOfARequest(t *testing.T) {
 	}
 }
 
+// block builds a record of request msg_1 that holds one content block.
+func block(content string) string {
+	return strings.Replace(assistant("msg_1", "req_1", usage, ""), `"model":`, `"content":[`+content+`],"model":`, 1)
+}
+
+func TestParseReadsTheToolCallsOfARequest(t *testing.T) {
+	// One response: a text block, then two tool calls, each on a record of its own.
+	res := parse(t, block(`{"type":"text","text":"I will use the \"tool_use\" block"}`)+
+		block(`{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"ls"}}`)+
+		block(`{"type":"tool_use","id":"toolu_2","name":"Read","input":{}}`)+
+		block(`{"type":"tool_use","id":"","name":"NoID","input":{}}`))
+	if len(res.Requests) != 1 {
+		t.Fatalf("requests = %d, want 1", len(res.Requests))
+	}
+	want := []store.ToolCall{
+		{ID: "toolu_1", Source: store.SourceClaudeCode, RequestID: "msg_1|req_1", Name: "Bash"},
+		{ID: "toolu_2", Source: store.SourceClaudeCode, RequestID: "msg_1|req_1", Name: "Read"},
+	}
+	if !slices.Equal(res.Tools, want) {
+		t.Errorf("tools = %+v\nwant %+v", res.Tools, want)
+	}
+}
+
+func TestParseReadsNoToolCallFromPlainTextContent(t *testing.T) {
+	plain := strings.Replace(assistant("msg_1", "req_1", usage, ""), `"model":`, `"content":"a \"tool_use\" in text","model":`, 1)
+	if res := parse(t, plain); len(res.Requests) != 1 || len(res.Tools) != 0 {
+		t.Errorf("requests = %d, tools = %+v; want 1, none", len(res.Requests), res.Tools)
+	}
+}
+
 func TestParseLeavesOutSyntheticMessages(t *testing.T) {
 	synthetic := strings.Replace(assistant("msg_1", "req_1", usage, ""), "claude-opus-5-5", "<synthetic>", 1)
 	res := parse(t, synthetic)

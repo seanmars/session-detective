@@ -13,4 +13,6 @@ export function Sessions(arg1:store.Filter):Promise<Array<store.SessionRow>>;
 
 export function SkippedCount():Promise<number>;
 
+export function Tools(arg1:store.Filter):Promise<Array<store.ToolRow>>;
+
 export function Totals(arg1:store.Filter):Promise<store.Measures>;

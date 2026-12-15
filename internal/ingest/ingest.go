@@ -82,7 +82,7 @@ func Run(st *store.Store, roots Roots) (Summary, error) {
 				}
 				defer f.Close()
 				res, err := codex.Parse(f, path)
-				return parsed{res.Requests, res.Sessions, res.Skipped}, err
+				return parsed{res.Requests, res.Tools, res.Sessions, res.Skipped}, err
 			})
 			if err != nil {
 				sum.Errors = append(sum.Errors, fmt.Sprintf("%s: %v", path, err))
@@ -94,7 +94,7 @@ func Run(st *store.Store, roots Roots) (Summary, error) {
 			// SQLite keeps recent writes in the -wal file: a change there is a change of the database.
 			err := ingestWhole(st, path, []string{path, path + "-wal"}, &sum, func() (parsed, error) {
 				res, err := antigravity.ParseDB(path)
-				return parsed{res.Requests, res.Sessions, res.Skipped}, err
+				return parsed{res.Requests, res.Tools, res.Sessions, res.Skipped}, err
 			})
 			if err != nil {
 				sum.Errors = append(sum.Errors, fmt.Sprintf("%s: %v", path, err))
@@ -119,6 +119,7 @@ func files(root string, match func(name string) bool) []string {
 
 type parsed struct {
 	requests []store.Request
+	tools    []store.ToolCall
 	sessions []store.Session
 	skipped  []store.Skipped
 }
@@ -128,6 +129,9 @@ type parsed struct {
 func save(st *store.Store, p parsed, sum *Summary) error {
 	added, err := st.InsertRequests(p.requests)
 	if err != nil {
+		return err
+	}
+	if err := st.InsertToolCalls(p.tools); err != nil {
 		return err
 	}
 	if err := st.UpsertSessions(p.sessions); err != nil {
@@ -174,7 +178,7 @@ func ingestClaudeCode(st *store.Store, path string, sum *Summary) error {
 	if res.Lines == 0 {
 		return nil // only an incomplete line is new
 	}
-	if err := save(st, parsed{res.Requests, res.Sessions, res.Skipped}, sum); err != nil {
+	if err := save(st, parsed{res.Requests, res.Tools, res.Sessions, res.Skipped}, sum); err != nil {
 		return err
 	}
 	return st.SetWatermark(path, store.Watermark{Offset: mark.Offset + res.Bytes, Lines: mark.Lines + res.Lines})

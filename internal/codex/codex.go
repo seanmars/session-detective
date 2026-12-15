@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"session-detective/internal/store"
@@ -20,6 +21,7 @@ import (
 // Result is what Parse read from one rollout file.
 type Result struct {
 	Requests []store.Request
+	Tools    []store.ToolCall
 	Sessions []store.Session
 	Skipped  []store.Skipped
 }
@@ -51,6 +53,25 @@ type tokenUsage struct {
 	Total      *int64 `json:"total_tokens"`
 }
 
+// responseItem is one item of a model response. A tool call is one of the *_call types.
+type responseItem struct {
+	Type   string `json:"type"`
+	Name   string `json:"name"`
+	CallID string `json:"call_id"`
+}
+
+// toolName returns the name of the tool that a response item calls, or "" when the item is no tool call.
+// function_call and custom_tool_call carry the name; the other call types are the tool themselves.
+func (r responseItem) toolName() string {
+	switch r.Type {
+	case "function_call", "custom_tool_call":
+		return r.Name
+	case "local_shell_call", "web_search_call":
+		return strings.TrimSuffix(r.Type, "_call")
+	}
+	return ""
+}
+
 type event struct {
 	Type string `json:"type"`
 	Info *struct {
@@ -68,6 +89,8 @@ func Parse(r io.Reader, path string) (Result, error) {
 	var meta sessionMeta
 	var turn turnContext
 	var lastTotal *int64
+	// The tool calls of a response come before the token_count that closes it.
+	var pending []store.ToolCall
 
 	reader := bufio.NewReaderSize(r, 1<<20)
 	for lineNo := 1; ; lineNo++ {
@@ -109,6 +132,19 @@ func Parse(r io.Reader, path string) (Result, error) {
 			}
 			turn = next
 
+		case "response_item":
+			var item responseItem
+			if json.Unmarshal(l.Payload, &item) != nil {
+				continue // an item this adapter does not read
+			}
+			if name := item.toolName(); name != "" && meta.ID != "" {
+				id := item.CallID
+				if id == "" {
+					id = fmt.Sprintf("%s:%d", meta.ID, lineNo)
+				}
+				pending = append(pending, store.ToolCall{ID: id, Source: store.SourceCodex, Name: name})
+			}
+
 		case "event_msg":
 			var ev event
 			if json.Unmarshal(l.Payload, &ev) != nil {
@@ -144,9 +180,15 @@ func Parse(r io.Reader, path string) (Result, error) {
 				sessionID, isSubagent, agent = meta.ParentThreadID, true, text(meta.AgentRole)
 			}
 			at, _ := time.Parse(time.RFC3339Nano, l.Timestamp) // zero when missing or malformed
+			// token_count has no response ID. A rollout file only grows, so the line number is stable.
+			requestID := fmt.Sprintf("%s:%d", meta.ID, lineNo)
+			for _, call := range pending {
+				call.RequestID = requestID
+				res.Tools = append(res.Tools, call)
+			}
+			pending = nil
 			res.Requests = append(res.Requests, store.Request{
-				// token_count has no response ID. A rollout file only grows, so the line number is stable.
-				ID:         fmt.Sprintf("%s:%d", meta.ID, lineNo),
+				ID:         requestID,
 				Source:     store.SourceCodex,
 				SessionID:  sessionID,
 				IsSubagent: isSubagent,

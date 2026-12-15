@@ -16,6 +16,7 @@ import (
 // Result is what Parse read from one transcript.
 type Result struct {
 	Requests []store.Request
+	Tools    []store.ToolCall
 	Sessions []store.Session
 	Skipped  []store.Skipped
 	Bytes    int64 // size of the complete lines that were read
@@ -34,9 +35,10 @@ type record struct {
 	AITitle     string `json:"aiTitle"`
 	CustomTitle string `json:"customTitle"`
 	Message     struct {
-		ID    string `json:"id"`
-		Model string `json:"model"`
-		Usage *struct {
+		ID      string          `json:"id"`
+		Model   string          `json:"model"`
+		Content json.RawMessage `json:"content"`
+		Usage   *struct {
 			Input      *int64 `json:"input_tokens"`
 			Output     *int64 `json:"output_tokens"`
 			CacheWrite *int64 `json:"cache_creation_input_tokens"`
@@ -125,8 +127,14 @@ func Parse(r io.Reader, path string, firstLine int, agentType string) (Result, e
 			continue
 		}
 
-		// One API response is written as several records that carry the same usage: keep the first.
 		id := rec.Message.ID + "|" + rec.RequestID
+		// Each record of a response holds one content block. A tool call is a tool_use block, so the
+		// calls of a request are on its later records: they are read before the request is deduplicated.
+		for _, call := range toolUses(rec.Message.Content) {
+			res.Tools = append(res.Tools, store.ToolCall{ID: call.ID, Source: store.SourceClaudeCode, RequestID: id, Name: call.Name})
+		}
+
+		// One API response is written as several records that carry the same usage: keep the first.
 		if seen[id] {
 			continue
 		}
@@ -158,6 +166,30 @@ func Parse(r io.Reader, path string, firstLine int, agentType string) (Result, e
 		res.Sessions = append(res.Sessions, *sessions[id])
 	}
 	return res, nil
+}
+
+type toolUse struct {
+	Type string `json:"type"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// toolUses returns the tool_use blocks of a message's content that have an ID and a name.
+func toolUses(content json.RawMessage) []toolUse {
+	if !bytes.Contains(content, []byte(`"tool_use"`)) {
+		return nil
+	}
+	var blocks []toolUse
+	if json.Unmarshal(content, &blocks) != nil { // the content can also be a plain string
+		return nil
+	}
+	var out []toolUse
+	for _, b := range blocks {
+		if b.Type == "tool_use" && b.ID != "" && b.Name != "" {
+			out = append(out, b)
+		}
+	}
+	return out
 }
 
 func text(s string) sql.NullString { return sql.NullString{String: s, Valid: s != ""} }

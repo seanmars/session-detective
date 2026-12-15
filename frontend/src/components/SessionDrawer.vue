@@ -113,6 +113,19 @@ const hasSubagents = (d: store.SessionDetail) => d.withSubagents.requests > d.se
         </tr>
         </tbody>
       </table>
+
+      <template v-if="detail.tools.length">
+        <h3>Tool 呼叫次數</h3>
+        <table class="tools">
+          <tbody>
+          <tr v-for="tool in detail.tools" :key="tool.key">
+            <td>{{ tool.key }}</td>
+            <td class="num">{{ exact(tool.calls) }}</td>
+            <td class="share"><span :style="{width: (tool.calls / detail.tools[0].calls * 100) + '%'}"></span></td>
+          </tr>
+          </tbody>
+        </table>
+      </template>
     </template>
   </aside>
 </template>
@@ -239,6 +252,32 @@ td:first-child {
 .agent,
 .how {
   display: block;
+}
+
+/* The tool list: the name, the count, and a bar against the most called tool. */
+.tools td {
+  padding: 5px 0 5px 12px;
+}
+
+.tools td:first-child {
+  padding-left: 0;
+  overflow-wrap: anywhere;
+}
+
+.tools .num {
+  width: 1%;
+}
+
+.tools .share {
+  width: 45%;
+}
+
+.share span {
+  display: block;
+  height: 4px;
+  min-width: 2px;
+  background: var(--lamp);
+  border-radius: 2px;
 }
 
 .how {

@@ -89,6 +89,14 @@ func (a *App) SkippedCount() (int, error) {
 	return a.st.SkippedCount()
 }
 
+// Tools returns how often each tool was called by the filtered requests, the most called first.
+func (a *App) Tools(filter store.Filter) ([]store.ToolRow, error) {
+	if a.openErr != nil {
+		return nil, a.openErr
+	}
+	return a.st.Tools(filter)
+}
+
 // Sessions returns the sessions that have a filtered request, the most recently active first.
 func (a *App) Sessions(filter store.Filter) ([]store.SessionRow, error) {
 	if a.openErr != nil {

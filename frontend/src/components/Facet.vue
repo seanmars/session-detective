@@ -1,24 +1,31 @@
 <script lang="ts" setup>
 import {computed} from 'vue'
-import {hideTooltip, type MeasureKey, newestFirst, type Row, short, showTooltip} from '../usage'
+import {hideTooltip, type Measures, newestFirst, short, showTooltip} from '../usage'
 
-// One dimension as a list of all its values, each with a thin bar. A click adds or removes the value in the filter.
+// One list of values, each with a number and a thin bar. A click adds or removes the value in the filter.
+export interface FacetItem {
+  key: string
+  value: number
+  detail?: Measures // shown in the tooltip, when the value is one of the six measures
+  hint?: string // shown as a plain title, when it is not
+}
+
 const props = defineProps<{
   title: string
-  rows: Row[]
-  measure: MeasureKey
+  items: FacetItem[]
   selected: string[]
-  order: 'largest' | 'keys' | 'newest' // by the measure; as the keys come; or as version numbers, newest first
+  order: 'largest' | 'keys' | 'newest' // by the value; as the keys come; or as version numbers, newest first
 }>()
 const emit = defineEmits<{ toggle: [key: string], clear: [] }>()
 
 const sorted = computed(() => {
-  if (props.order === 'largest') return [...props.rows].sort((a, b) => b[props.measure] - a[props.measure])
-  if (props.order === 'newest') return [...props.rows].sort((a, b) => newestFirst(a.key, b.key))
-  return props.rows
+  if (props.order === 'largest') return [...props.items].sort((a, b) => b.value - a.value)
+  if (props.order === 'newest') return [...props.items].sort((a, b) => newestFirst(a.key, b.key))
+  return props.items
 })
-const largest = computed(() => Math.max(1, ...props.rows.map(r => r[props.measure])))
+const largest = computed(() => Math.max(1, ...props.items.map(i => i.value)))
 const isQuiet = (key: string) => props.selected.length > 0 && !props.selected.includes(key)
+const tip = (event: Event, item: FacetItem) => item.detail && showTooltip(event, item.key, item.detail)
 </script>
 
 <template>
@@ -28,17 +35,17 @@ const isQuiet = (key: string) => props.selected.length > 0 && !props.selected.in
       <button v-if="selected.length" class="quiet" @click="emit('clear')">清除</button>
     </h2>
 
-    <p v-if="!rows.length" class="soft none">沒有資料</p>
+    <p v-if="!items.length" class="soft none">沒有資料</p>
 
-    <button v-for="row in sorted" :key="row.key" :aria-pressed="selected.includes(row.key)"
-            :class="{dim: isQuiet(row.key), on: selected.includes(row.key)}" class="value"
-            @blur="hideTooltip" @click="emit('toggle', row.key)" @focus="showTooltip($event, row.key, row)"
-            @pointerleave="hideTooltip" @pointermove="showTooltip($event, row.key, row)">
+    <button v-for="item in sorted" :key="item.key" :aria-pressed="selected.includes(item.key)"
+            :class="{dim: isQuiet(item.key), on: selected.includes(item.key)}" :title="item.hint" class="value"
+            @blur="hideTooltip" @click="emit('toggle', item.key)" @focus="tip($event, item)"
+            @pointerleave="hideTooltip" @pointermove="tip($event, item)">
       <span class="line">
-        <span :title="row.key" class="name">{{ row.key }}</span>
-        <span class="num">{{ short(row[measure]) }}</span>
+        <span :title="item.key" class="name">{{ item.key }}</span>
+        <span class="num">{{ short(item.value) }}</span>
       </span>
-      <span class="track"><span :style="{width: (row[measure] / largest * 100) + '%'}" class="bar"></span></span>
+      <span class="track"><span :style="{width: (item.value / largest * 100) + '%'}" class="bar"></span></span>
     </button>
   </section>
 </template>
@@ -111,7 +118,7 @@ h2 .quiet {
   transition: width 0.25s ease-out, background-color 0.18s;
 }
 
-/* With a selection in this dimension, the values outside it step back. */
+/* With a selection in this list, the values outside it step back. */
 .value.dim {
   color: var(--ink-soft);
 }

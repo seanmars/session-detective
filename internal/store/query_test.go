@@ -265,3 +265,92 @@ func TestBreakdownAndFilterByAgent(t *testing.T) {
 		t.Errorf("main and haiku: output = %d, want 30", m.Output)
 	}
 }
+
+// seedTools adds tool calls to seedSessions:
+//
+//	request a (s1, opus, 12-01):   Bash, Bash, Read
+//	request c (s2, haiku, 12-02):  Bash
+//	request d (c1, neon, 12-02):   run_command
+//	request f (s1 subagent):       Read
+func seedTools(t *testing.T) *Store {
+	t.Helper()
+	s := seedSessions(t)
+	err := s.InsertToolCalls([]ToolCall{
+		{ID: "1", Source: SourceClaudeCode, RequestID: "a", Name: "Bash"},
+		{ID: "2", Source: SourceClaudeCode, RequestID: "a", Name: "Bash"},
+		{ID: "3", Source: SourceClaudeCode, RequestID: "a", Name: "Read"},
+		{ID: "4", Source: SourceClaudeCode, RequestID: "c", Name: "Bash"},
+		{ID: "5", Source: SourceAntigravity, RequestID: "d", Name: "run_command"},
+		{ID: "6", Source: SourceClaudeCode, RequestID: "f", Name: "Read"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func TestToolsCountsTheCallsOfTheFilteredRequests(t *testing.T) {
+	s := seedTools(t)
+	all, err := s.Tools(Filter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The most called first. Bash: 3 calls in sessions s1 and s2. Read: 2 calls, both in s1.
+	want := []ToolRow{{"Bash", 3, 2}, {"Read", 2, 1}, {"run_command", 1, 1}}
+	if !reflect.DeepEqual(all, want) {
+		t.Errorf("tools = %+v\nwant %+v", all, want)
+	}
+
+	opus, err := s.Tools(Filter{Models: []string{"opus"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []ToolRow{{"Bash", 2, 1}, {"Read", 1, 1}}; !reflect.DeepEqual(opus, want) {
+		t.Errorf("tools of opus = %+v\nwant %+v", opus, want)
+	}
+
+	none, err := s.Tools(Filter{Sources: []string{SourceCodex}})
+	if err != nil || none == nil || len(none) != 0 {
+		t.Errorf("tools of codex = %#v, err = %v; want an empty list that is not nil", none, err)
+	}
+}
+
+func TestFilterByToolKeepsTheRequestsThatCalledIt(t *testing.T) {
+	s := seedTools(t)
+	for _, tt := range []struct {
+		name   string
+		filter Filter
+		want   int64 // output tokens: a 10, c 30, d 40, f 600
+	}{
+		{"Bash", Filter{Tools: []string{"Bash"}}, 40},
+		{"Read", Filter{Tools: []string{"Read"}}, 610},
+		{"either", Filter{Tools: []string{"Bash", "run_command"}}, 80},
+		{"with another dimension", Filter{Tools: []string{"Bash"}, Models: []string{"haiku"}}, 30},
+		{"a tool nobody called", Filter{Tools: []string{"Write"}}, 0},
+	} {
+		m, err := s.Totals(tt.filter)
+		if err != nil || m.Output != tt.want {
+			t.Errorf("%s: output = %d, err = %v; want %d", tt.name, m.Output, err, tt.want)
+		}
+	}
+	// The other queries take the same filter.
+	sessions, err := s.Sessions(Filter{Tools: []string{"run_command"}})
+	if err != nil || len(sessions) != 1 || sessions[0].ID != "antigravity:c1" {
+		t.Errorf("sessions = %+v, err = %v", sessions, err)
+	}
+	byModel := breakdown(t, s, Filter{Tools: []string{"Bash"}}, "model")
+	if len(byModel) != 2 || byModel[0].Key != "haiku" || byModel[1].Key != "opus" {
+		t.Errorf("by model = %+v", byModel)
+	}
+}
+
+func TestSessionDetailListsTheToolsOfTheSessionAndItsSubagents(t *testing.T) {
+	d, err := seedTools(t).SessionDetail("claude-code:s1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Bash twice by the session, Read once by the session and once by its subagent.
+	if want := []ToolRow{{"Bash", 2, 1}, {"Read", 2, 1}}; !reflect.DeepEqual(d.Tools, want) {
+		t.Errorf("tools = %+v\nwant %+v", d.Tools, want)
+	}
+}

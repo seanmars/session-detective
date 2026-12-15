@@ -22,6 +22,10 @@ export function SkippedCount() {
   return window['go']['main']['App']['SkippedCount']();
 }
 
+export function Tools(arg1) {
+  return window['go']['main']['App']['Tools'](arg1);
+}
+
 export function Totals(arg1) {
   return window['go']['main']['App']['Totals'](arg1);
 }

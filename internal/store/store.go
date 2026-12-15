@@ -44,6 +44,15 @@ CREATE TABLE IF NOT EXISTS session (
 	title   TEXT
 );
 
+-- One row per tool call. A request makes none, one or several.
+CREATE TABLE IF NOT EXISTS tool_call (
+	id         TEXT PRIMARY KEY, -- prefixed with the source
+	request_id TEXT NOT NULL,    -- request.id of the request that made the call
+	name       TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS tool_call_request ON tool_call (request_id);
+CREATE INDEX IF NOT EXISTS tool_call_name ON tool_call (name);
+
 CREATE TABLE IF NOT EXISTS skipped (
 	source TEXT NOT NULL,
 	path   TEXT NOT NULL,
@@ -89,6 +98,14 @@ type Session struct {
 	Title   sql.NullString
 }
 
+// ToolCall is one call of a tool, made by a request.
+type ToolCall struct {
+	ID        string // unique within Source
+	Source    string
+	RequestID string // Request.ID of the request that made the call
+	Name      string
+}
+
 // Skipped is one source record that an adapter could not parse and left out.
 type Skipped struct {
 	Source string
@@ -109,15 +126,35 @@ func Open(path string) (*Store, error) {
 	}
 	// One connection: the app is the only writer, and an in-memory database exists per connection.
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema); err != nil {
+	if err := setUp(db); err != nil {
 		db.Close()
-		return nil, fmt.Errorf("create schema: %w", err)
-	}
-	if err := addAgentColumn(db); err != nil {
-		db.Close()
-		return nil, fmt.Errorf("upgrade schema: %w", err)
+		return nil, err
 	}
 	return &Store{db: db}, nil
+}
+
+// setUp creates the schema, and upgrades a store that an older version of the app made.
+func setUp(db *sql.DB) error {
+	// A store from before tool calls were recorded has requests and no tool_call table.
+	var beforeToolCalls bool
+	err := db.QueryRow(`SELECT (SELECT count(*) FROM sqlite_master WHERE name = 'request') > 0
+		AND (SELECT count(*) FROM sqlite_master WHERE name = 'tool_call') = 0`).Scan(&beforeToolCalls)
+	if err != nil {
+		return err
+	}
+	if _, err := db.Exec(schema); err != nil {
+		return fmt.Errorf("create schema: %w", err)
+	}
+	if err := addAgentColumn(db); err != nil {
+		return fmt.Errorf("upgrade schema: %w", err)
+	}
+	if beforeToolCalls {
+		// The next ingest reads every source file again and finds the tool calls in it.
+		if _, err := db.Exec(`DELETE FROM watermark`); err != nil {
+			return fmt.Errorf("upgrade schema: %w", err)
+		}
+	}
+	return nil
 }
 
 // addAgentColumn upgrades a store made before requests had an agent. It clears the watermarks, so the
@@ -200,6 +237,28 @@ func (s *Store) UpsertSessions(sessions []Session) error {
 	for _, sess := range sessions {
 		if _, err := stmt.Exec(key(sess.Source, sess.ID), sess.Source, sess.Project, sess.Title); err != nil {
 			return fmt.Errorf("upsert session %s: %w", sess.ID, err)
+		}
+	}
+	return tx.Commit()
+}
+
+// InsertToolCalls adds the tool calls that the store does not hold yet.
+func (s *Store) InsertToolCalls(calls []ToolCall) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	stmt, err := tx.Prepare(`INSERT OR IGNORE INTO tool_call VALUES (?,?,?)`)
+	if err != nil {
+		return err
+	}
+	defer stmt.Close()
+
+	for _, c := range calls {
+		if _, err := stmt.Exec(key(c.Source, c.ID), key(c.Source, c.RequestID), c.Name); err != nil {
+			return fmt.Errorf("insert tool call %s: %w", c.ID, err)
 		}
 	}
 	return tx.Commit()

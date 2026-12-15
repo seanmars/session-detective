@@ -1,8 +1,8 @@
 <script lang="ts" setup>
 import {computed, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue'
-import {Breakdown, Refresh, Sessions, SkippedCount, Totals} from '../wailsjs/go/main/App'
+import {Breakdown, Refresh, Sessions, SkippedCount, Tools, Totals} from '../wailsjs/go/main/App'
 import {store} from '../wailsjs/go/models'
-import Facet from './components/Facet.vue'
+import Facet, {type FacetItem} from './components/Facet.vue'
 import SessionDrawer from './components/SessionDrawer.vue'
 import SessionLedger from './components/SessionLedger.vue'
 import Timeline from './components/Timeline.vue'
@@ -20,6 +20,7 @@ const totals = ref<Measures | null>(null)
 const byDay = ref<Row[]>([])
 const dayDomain = ref({first: '', last: ''}) // the first and the last day of all the data
 const byDimension = reactive<Record<string, Row[]>>({})
+const tools = ref<store.ToolRow[]>([])
 const sessions = ref<store.SessionRow[]>([])
 const skipped = ref(0)
 const open = ref<store.SessionRow | null>(null)
@@ -82,8 +83,20 @@ const chips = computed(() => {
       })
     }
   }
+  for (const key of filter.tools) {
+    out.push({label: `Tool: ${key}`, remove: () => toggle(filter, 'tools', key)})
+  }
   return out
 })
+
+// A dimension's list shows the chosen measure. The tool list shows how often each tool was called.
+const dimensionItems = (name: string): FacetItem[] =>
+    (byDimension[name] ?? []).map(row => ({key: row.key, value: row[measure.value], detail: row}))
+const toolItems = computed<FacetItem[]>(() => tools.value.map(t => ({
+  key: t.key,
+  value: t.calls,
+  hint: `${t.key}: 呼叫 ${exact(t.calls)} 次, 在 ${exact(t.sessions)} 個 session 中`,
+})))
 
 // Source sits beside the timeline. The other dimensions are in the rail beside the sessions.
 const sourceDimension = dimensions[0]
@@ -98,12 +111,13 @@ async function load() {
   loading.value = true
   try {
     const snapshot: Filter = JSON.parse(JSON.stringify(filter))
-    const [total, days, allDays, skippedCount, sessionRows, ...perDimension] = await Promise.all([
+    const [total, days, allDays, skippedCount, sessionRows, toolRows, ...perDimension] = await Promise.all([
       Totals(snapshot),
       Breakdown(withoutDates(snapshot), 'day'),
       Breakdown(emptyFilter(), 'day'),
       SkippedCount(),
       Sessions(snapshot),
+      Tools(without(snapshot, 'tools')),
       ...dimensions.map(d => Breakdown(without(snapshot, d.field), d.name)),
     ])
     if (mine !== latest) return // a newer filter is already loading
@@ -113,6 +127,7 @@ async function load() {
     dayDomain.value = {first: known[0] ?? '', last: known[known.length - 1] ?? ''}
     skipped.value = skippedCount
     sessions.value = sessionRows
+    tools.value = toolRows
     dimensions.forEach((d, i) => byDimension[d.name] = perDimension[i])
     // The open session may not be in the new list.
     if (open.value && !sessionRows.some(s => s.id === open.value!.id)) open.value = null
@@ -187,7 +202,7 @@ const onClear = (field: ListField) => filter[field] = []
 
       <div class="chart-row">
         <div class="source-block">
-          <Facet :measure="measure" :rows="byDimension[sourceDimension.name] ?? []" :selected="filter[sourceDimension.field]"
+          <Facet :items="dimensionItems(sourceDimension.name)" :selected="filter[sourceDimension.field]"
                  :title="sourceDimension.label" order="largest"
                  @clear="onClear(sourceDimension.field)" @toggle="onToggle(sourceDimension.field, $event)"/>
         </div>
@@ -211,10 +226,12 @@ const onClear = (field: ListField) => filter[field] = []
 
     <div :class="{stale: loading}" class="body">
       <nav aria-label="篩選" class="rail">
-        <Facet v-for="d in railDimensions" :key="d.name" :measure="measure"
-               :order="d.name === 'cliVersion' ? 'newest' : d.name === 'effort' ? 'keys' : 'largest'" :rows="byDimension[d.name] ?? []"
+        <Facet v-for="d in railDimensions" :key="d.name" :items="dimensionItems(d.name)"
+               :order="d.name === 'cliVersion' ? 'newest' : d.name === 'effort' ? 'keys' : 'largest'"
                :selected="filter[d.field]" :title="d.label"
                @clear="onClear(d.field)" @toggle="onToggle(d.field, $event)"/>
+        <Facet :items="toolItems" :selected="filter.tools" order="largest" title="Tool 呼叫次數"
+               @clear="onClear('tools')" @toggle="onToggle('tools', $event)"/>
       </nav>
 
       <main :style="{'--head-height': headHeight + 'px'}">

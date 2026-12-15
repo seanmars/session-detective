@@ -21,6 +21,7 @@ import (
 // Result is what ParseDB read from one conversation database.
 type Result struct {
 	Requests []store.Request
+	Tools    []store.ToolCall
 	Sessions []store.Session
 	Skipped  []store.Skipped
 }
@@ -41,10 +42,11 @@ func ParseDB(path string) (Result, error) {
 func parse(db *sql.DB, conversation, path string) (Result, error) {
 	var res Result
 
-	stepTimes, err := stepTimestamps(db)
+	stepTimes, tools, err := readSteps(db, conversation)
 	if err != nil {
 		return res, err
 	}
+	res.Tools = tools
 	rows, err := db.Query(`SELECT idx, data FROM gen_metadata ORDER BY idx`)
 	if err != nil {
 		return res, fmt.Errorf("read gen_metadata: %w", err)
@@ -143,35 +145,62 @@ func requestTime(chat message, stepTime time.Time) time.Time {
 	return stepTime
 }
 
-// stepTimestamps maps a response ID to the time of its step: steps of type 15 hold the
-// timestamp in metadata.#1 and the response ID in metadata.#9.#11.
-func stepTimestamps(db *sql.DB) (map[string]time.Time, error) {
-	rows, err := db.Query(`SELECT metadata FROM steps WHERE step_type = 15 AND metadata IS NOT NULL`)
+// Step types. A generation step holds its time in metadata.#1 and its response ID in metadata.#9.#11.
+// A tool step holds the tool's name in metadata.#4.#2.
+const (
+	stepGeneration = 15
+	stepTool       = 132
+)
+
+// readSteps reads the conversation's steps in order. It returns the time of each generation by its
+// response ID, and the tool calls. A tool step does not name its request: it belongs to the generation
+// before it.
+func readSteps(db *sql.DB, conversation string) (map[string]time.Time, []store.ToolCall, error) {
+	rows, err := db.Query(`SELECT idx, step_type, metadata FROM steps
+		WHERE step_type IN (?, ?) AND metadata IS NOT NULL ORDER BY idx`, stepGeneration, stepTool)
 	if err != nil {
-		return nil, fmt.Errorf("read steps: %w", err)
+		return nil, nil, fmt.Errorf("read steps: %w", err)
 	}
 	defer rows.Close()
 
-	out := map[string]time.Time{}
+	times := map[string]time.Time{}
+	var tools []store.ToolCall
+	lastResponse := ""
 	for rows.Next() {
+		var idx, stepType int
 		var blob []byte
-		if err := rows.Scan(&blob); err != nil {
-			return nil, err
+		if err := rows.Scan(&idx, &stepType, &blob); err != nil {
+			return nil, nil, err
 		}
 		meta, ok := decode(blob)
 		if !ok {
 			continue
 		}
-		ts, hasTime := meta.message(1)
-		gen, hasGen := meta.message(9)
-		if !hasTime || !hasGen {
+		if stepType == stepTool {
+			call, _ := meta.message(4)
+			if name := call.text(2); name != "" && lastResponse != "" {
+				tools = append(tools, store.ToolCall{
+					ID: fmt.Sprintf("%s:%d", conversation, idx), Source: store.SourceAntigravity, RequestID: lastResponse, Name: name,
+				})
+			}
 			continue
 		}
-		if seconds, id := ts.varint(1), gen.text(11); seconds.Valid && seconds.Int64 > 0 && id != "" {
-			out[id] = time.Unix(seconds.Int64, ts.varint(2).Int64).UTC()
+		gen, hasGen := meta.message(9)
+		if !hasGen {
+			continue
+		}
+		id := gen.text(11)
+		if id == "" {
+			continue
+		}
+		lastResponse = id
+		if ts, ok := meta.message(1); ok {
+			if seconds := ts.varint(1); seconds.Valid && seconds.Int64 > 0 {
+				times[id] = time.Unix(seconds.Int64, ts.varint(2).Int64).UTC()
+			}
 		}
 	}
-	return out, rows.Err()
+	return times, tools, rows.Err()
 }
 
 // workspace reads the conversation's working directory: trajectory_metadata_blob.#1.#1, a file:// URI.
