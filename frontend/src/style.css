@@ -1,15 +1,21 @@
-/* A desk lamp on a dark desk: a petrol ground, paper-white ink, and one amber light for the data. */
+/* Dark: a desk lamp on a dark desk. A petrol ground, paper-white ink, and one amber light for the data. */
 :root {
   color-scheme: dark;
   --ground: #0f2a2e;
   --raised: #153840;
   --line: #23505a;
+  --line-soft: #1b434c;      /* the rules between rows */
   --ink: #efe7d6;
   --ink-soft: #9db5b3;
-  --lamp: #f5b83d;
-  --lamp-strong: #ffd277;
-  --mark-quiet: #3b6a70;
+  --lamp: #f5b83d;           /* the data marks and what is selected */
+  --lamp-strong: #ffd277;    /* text in the lamp color */
+  --on-lamp: #1c1503;        /* text on a lamp-colored fill */
+  --lamp-wash: rgba(245, 184, 61, 0.1);
+  --lamp-wash-strong: rgba(245, 184, 61, 0.22);
+  --mark-hover: #ffd277;     /* a data mark under the pointer */
+  --mark-quiet: #3b6a70;     /* a data mark outside the selection */
   --alert: #ff9a76;
+  --shadow: rgba(3, 14, 16, 0.52);
 
   --display: "Fraunces Variable", "Noto Serif TC", "PMingLiU", serif;
   --text: "IBM Plex Sans", "Microsoft JhengHei", "PingFang TC", sans-serif;
@@ -20,6 +26,49 @@
   --size-lead: 16px;
   --size-figure: 25px;
   --size-title: 31px;
+}
+
+/* Light: the same desk by day. Pale green-grey paper, the petrol as ink, and the amber deepened to ochre
+   so the marks keep their contrast. The values are written twice: once for a person who picks light,
+   once for a person who follows a system that is light. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ground: #edf3f0;
+  --raised: #fbfdfc;
+  --line: #bfd0cc;
+  --line-soft: #d5e1de;
+  --ink: #10292d;
+  --ink-soft: #55706f;
+  --lamp: #b5760a;
+  --lamp-strong: #835200;
+  --on-lamp: #1c1503;
+  --lamp-wash: rgba(181, 118, 10, 0.11);
+  --lamp-wash-strong: rgba(181, 118, 10, 0.22);
+  --mark-hover: #835200;
+  --mark-quiet: #a7c0bc;
+  --alert: #b23f1c;
+  --shadow: rgba(16, 41, 45, 0.18);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --ground: #edf3f0;
+    --raised: #fbfdfc;
+    --line: #bfd0cc;
+    --line-soft: #d5e1de;
+    --ink: #10292d;
+    --ink-soft: #55706f;
+    --lamp: #b5760a;
+    --lamp-strong: #835200;
+    --on-lamp: #1c1503;
+    --lamp-wash: rgba(181, 118, 10, 0.11);
+    --lamp-wash-strong: rgba(181, 118, 10, 0.22);
+    --mark-hover: #835200;
+    --mark-quiet: #a7c0bc;
+    --alert: #b23f1c;
+    --shadow: rgba(16, 41, 45, 0.18);
+  }
 }
 
 * {
@@ -93,7 +142,7 @@ button {
   border: 1px solid var(--line);
   border-radius: 6px;
   padding: 9px 12px;
-  box-shadow: 0 10px 28px rgba(3, 14, 16, 0.55);
+  box-shadow: 0 10px 28px var(--shadow);
   min-width: 190px;
 }
 
@@ -119,4 +168,10 @@ button {
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* Scrollbars: thin, in the color of the hairlines, so two scrolling columns side by side stay quiet. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
 }

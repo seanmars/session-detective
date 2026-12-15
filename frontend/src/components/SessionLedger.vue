@@ -89,9 +89,10 @@ table {
   border-collapse: collapse;
 }
 
+/* The headings stay under the row with the session count and the filter chips. */
 thead th {
   position: sticky;
-  top: 0;
+  top: calc(var(--head-height, 0px) - 1px); /* 1px under the row above: no gap shows the rows through */
   z-index: 1;
   background: var(--ground);
   padding: 0 10px 7px;
@@ -124,7 +125,7 @@ thead button span {
 
 td {
   padding: 8px 10px;
-  border-bottom: 1px solid rgba(35, 80, 90, 0.55);
+  border-bottom: 1px solid var(--line-soft);
   vertical-align: top;
 }
 

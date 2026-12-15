@@ -1,27 +1,22 @@
 <script lang="ts" setup>
-import {computed, ref} from 'vue'
-import {hideTooltip, type MeasureKey, type Row, short, showTooltip} from '../usage'
+import {computed} from 'vue'
+import {hideTooltip, type MeasureKey, newestFirst, type Row, short, showTooltip} from '../usage'
 
-// One dimension as a list of its values, each with a thin bar. A click adds or removes the value in the filter.
+// One dimension as a list of all its values, each with a thin bar. A click adds or removes the value in the filter.
 const props = defineProps<{
   title: string
   rows: Row[]
   measure: MeasureKey
   selected: string[]
-  ranked: boolean // largest first; false keeps the order of the keys
+  order: 'largest' | 'keys' | 'newest' // by the measure; as the keys come; or as version numbers, newest first
 }>()
 const emit = defineEmits<{ toggle: [key: string], clear: [] }>()
 
-const LIMIT = 6
-const showAll = ref(false)
-
-const sorted = computed(() =>
-    props.ranked ? [...props.rows].sort((a, b) => b[props.measure] - a[props.measure]) : props.rows)
-// A selected value stays visible, also when it is past the limit.
-const visible = computed(() => showAll.value
-    ? sorted.value
-    : sorted.value.filter((r, i) => i < LIMIT || props.selected.includes(r.key)))
-const hidden = computed(() => sorted.value.length - visible.value.length)
+const sorted = computed(() => {
+  if (props.order === 'largest') return [...props.rows].sort((a, b) => b[props.measure] - a[props.measure])
+  if (props.order === 'newest') return [...props.rows].sort((a, b) => newestFirst(a.key, b.key))
+  return props.rows
+})
 const largest = computed(() => Math.max(1, ...props.rows.map(r => r[props.measure])))
 const isQuiet = (key: string) => props.selected.length > 0 && !props.selected.includes(key)
 </script>
@@ -35,7 +30,7 @@ const isQuiet = (key: string) => props.selected.length > 0 && !props.selected.in
 
     <p v-if="!rows.length" class="soft none">沒有資料</p>
 
-    <button v-for="row in visible" :key="row.key" :aria-pressed="selected.includes(row.key)"
+    <button v-for="row in sorted" :key="row.key" :aria-pressed="selected.includes(row.key)"
             :class="{dim: isQuiet(row.key), on: selected.includes(row.key)}" class="value"
             @blur="hideTooltip" @click="emit('toggle', row.key)" @focus="showTooltip($event, row.key, row)"
             @pointerleave="hideTooltip" @pointermove="showTooltip($event, row.key, row)">
@@ -45,9 +40,6 @@ const isQuiet = (key: string) => props.selected.length > 0 && !props.selected.in
       </span>
       <span class="track"><span :style="{width: (row[measure] / largest * 100) + '%'}" class="bar"></span></span>
     </button>
-
-    <button v-if="hidden > 0" class="quiet more" @click="showAll = true">顯示其餘 {{ hidden }} 個</button>
-    <button v-else-if="showAll && sorted.length > LIMIT" class="quiet more" @click="showAll = false">只顯示前 {{ LIMIT }} 個</button>
   </section>
 </template>
 
@@ -106,7 +98,7 @@ h2 .quiet {
   display: block;
   height: 3px;
   margin-top: 4px;
-  background: rgba(35, 80, 90, 0.6);
+  background: var(--line-soft);
   border-radius: 2px;
 }
 
@@ -140,10 +132,5 @@ h2 .quiet {
   margin-right: 7px;
   border-radius: 50%;
   background: var(--lamp);
-}
-
-.more {
-  margin-top: 6px;
-  font-size: var(--size-small);
 }
 </style>

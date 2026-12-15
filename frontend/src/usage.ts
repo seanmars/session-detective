@@ -79,6 +79,35 @@ export function localDay(date: Date): string {
   return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`
 }
 
+function parseDay(day: string): Date {
+  const [y, m, d] = day.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
+// The day that is n days after day. Both are YYYY-MM-DD.
+export function addDays(day: string, n: number): string {
+  const date = parseDay(day)
+  date.setDate(date.getDate() + n)
+  return localDay(date)
+}
+
+// How many days a range holds, both ends included.
+export function daysIn(from: string, to: string): number {
+  return Math.round((parseDay(to).getTime() - parseDay(from).getTime()) / 86400000) + 1
+}
+
+// Orders version numbers with the newest first: 2.1.10 is newer than 2.1.9. A key that is no version goes last.
+export function newestFirst(a: string, b: string): number {
+  const parts = (v: string) => /^\d+(\.\d+)*$/.test(v) ? v.split('.').map(Number) : null
+  const pa = parts(a), pb = parts(b)
+  if (!pa || !pb) return pa ? -1 : pb ? 1 : a.localeCompare(b)
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const diff = (pb[i] ?? 0) - (pa[i] ?? 0)
+    if (diff) return diff
+  }
+  return 0
+}
+
 // Every day from first to last, inclusive. Both are YYYY-MM-DD.
 export function daysBetween(first: string, last: string): string[] {
   const [y, m, d] = first.split('-').map(Number)

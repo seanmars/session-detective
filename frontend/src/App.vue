@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import {computed, onMounted, reactive, ref, watch} from 'vue'
+import {computed, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue'
 import {Breakdown, Refresh, Sessions, SkippedCount, Totals} from '../wailsjs/go/main/App'
 import {store} from '../wailsjs/go/models'
 import Facet from './components/Facet.vue'
@@ -7,9 +7,10 @@ import SessionDrawer from './components/SessionDrawer.vue'
 import SessionLedger from './components/SessionLedger.vue'
 import Timeline from './components/Timeline.vue'
 import {
-  dimensions, emptyFilter, exact, type Filter, type ListField, localDay, type MeasureKey, measureLabel,
+  addDays, daysIn, dimensions, emptyFilter, exact, type Filter, type ListField, localDay, type MeasureKey, measureLabel,
   type Measures, measures, type Row, short, sourceLabel, sources, toggle, tooltip, without, withoutDates,
 } from './usage'
+import {nextTheme, theme, themeLabel} from './theme'
 
 // The one filter state that everything on the screen shares.
 const filter = reactive<Filter>(emptyFilter())
@@ -28,19 +29,25 @@ const importing = ref(true)
 const status = ref('')
 const error = ref('')
 
-const presets = [
-  {label: '今天', days: 1},
-  {label: '7 天', days: 7},
-  {label: '30 天', days: 30},
-  {label: '90 天', days: 90},
-]
+const lengths = [1, 7, 30, 90]
 
-function setPreset(days: number) {
-  const from = new Date()
-  from.setDate(from.getDate() - (days - 1))
-  filter.from = localDay(from)
-  filter.to = ''
+// The most recent days, today included: 1 is today alone, 7 is today and the six days before it.
+function setLength(days: number) {
+  const today = localDay(new Date())
+  setRange(addDays(today, -(days - 1)), today)
 }
+
+// From the first day that has data to today.
+function setAllDays() {
+  const today = localDay(new Date())
+  setRange(dayDomain.value.first || today, today)
+}
+
+const today = () => localDay(new Date())
+
+// The length of the range that is set now, to mark the button that matches it.
+const rangeDays = computed(() => filter.from && filter.to ? daysIn(filter.from, filter.to) : 0)
+const isAllDays = computed(() => filter.from !== '' && filter.from === dayDomain.value.first && filter.to === localDay(new Date()))
 
 function setRange(from: string, to: string) {
   filter.from = from
@@ -77,6 +84,10 @@ const chips = computed(() => {
   }
   return out
 })
+
+// Source sits beside the timeline. The other dimensions are in the rail beside the sessions.
+const sourceDimension = dimensions[0]
+const railDimensions = dimensions.slice(1)
 
 const onlyCodex = computed(() => filter.sources.length === 1 && filter.sources[0] === 'codex')
 
@@ -128,8 +139,18 @@ async function refresh() {
   await load()
 }
 
+// The session count and the filter chips stay at the top of the scrolling block. The chips can wrap
+// onto more lines, so the column headings under them need the row's real height to stay below it.
+const mainHead = ref<HTMLElement | null>(null)
+const headHeight = ref(0)
+const headObserver = new ResizeObserver(([entry]) => headHeight.value = Math.round(entry.borderBoxSize[0].blockSize))
+
 watch(filter, load, {deep: true})
-onMounted(refresh)
+onMounted(() => {
+  if (mainHead.value) headObserver.observe(mainHead.value)
+  refresh()
+})
+onBeforeUnmount(() => headObserver.disconnect())
 
 const onToggle = (field: ListField, key: string) => toggle(filter, field, key)
 const onClear = (field: ListField) => filter[field] = []
@@ -137,6 +158,7 @@ const onClear = (field: ListField) => filter[field] = []
 
 <template>
   <div class="app">
+    <div class="upper">
     <header class="top">
       <h1>Session Detective</h1>
       <div aria-label="Source" class="segmented" role="group">
@@ -148,6 +170,7 @@ const onClear = (field: ListField) => filter[field] = []
         <span v-else>{{ status }}</span>
         <span v-if="skipped" class="skipped" title="這些來源紀錄的格式無法解析. 其他資料已照常匯入.">有 {{ exact(skipped) }} 筆紀錄無法解析, 已跳過</span>
       </p>
+      <button class="refresh" title="切換外觀: 跟隨系統, 淺色, 深色" @click="nextTheme">外觀: {{ themeLabel(theme) }}</button>
       <button :disabled="importing" class="refresh" @click="refresh">重新匯入</button>
     </header>
 
@@ -162,29 +185,40 @@ const onClear = (field: ListField) => filter[field] = []
         </button>
       </div>
 
+      <div class="chart-row">
+        <div class="source-block">
+          <Facet :measure="measure" :rows="byDimension[sourceDimension.name] ?? []" :selected="filter[sourceDimension.field]"
+                 :title="sourceDimension.label" order="largest"
+                 @clear="onClear(sourceDimension.field)" @toggle="onToggle(sourceDimension.field, $event)"/>
+        </div>
+        <div class="chart">
       <div class="timeline-head">
         <h2>每天的 {{ measureLabel(measure) }}</h2>
         <span class="soft hint">在圖上拖曳可以選取日期範圍</span>
         <span class="dates">
-          <button v-for="p in presets" :key="p.label" class="preset" @click="setPreset(p.days)">{{ p.label }}</button>
+          <button :aria-pressed="isAllDays" class="preset" @click="setAllDays">全部</button>
+          <button v-for="n in lengths" :key="n" :aria-pressed="!isAllDays && rangeDays === n && filter.to === today()" class="preset" @click="setLength(n)">{{ n }} 天</button>
           <label><span class="soft">從</span> <input v-model="filter.from" type="date"></label>
           <label><span class="soft">到</span> <input v-model="filter.to" type="date"></label>
         </span>
       </div>
       <Timeline :first="dayDomain.first" :from="filter.from" :last="dayDomain.last" :measure="measure" :rows="byDay"
                 :to="filter.to" @select="setRange"/>
+        </div>
+      </div>
     </section>
+    </div>
 
     <div :class="{stale: loading}" class="body">
       <nav aria-label="篩選" class="rail">
-        <Facet v-for="d in dimensions" :key="d.name" :measure="measure"
-               :ranked="d.name !== 'effort' && d.name !== 'cliVersion'" :rows="byDimension[d.name] ?? []"
+        <Facet v-for="d in railDimensions" :key="d.name" :measure="measure"
+               :order="d.name === 'cliVersion' ? 'newest' : d.name === 'effort' ? 'keys' : 'largest'" :rows="byDimension[d.name] ?? []"
                :selected="filter[d.field]" :title="d.label"
                @clear="onClear(d.field)" @toggle="onToggle(d.field, $event)"/>
       </nav>
 
-      <main>
-        <div class="main-head">
+      <main :style="{'--head-height': headHeight + 'px'}">
+        <div ref="mainHead" class="main-head">
           <h2>{{ exact(sessions.length) }} 個 session<span v-if="sessions.length >= 500" class="soft">, 只列出最近的 500 個</span></h2>
           <div v-if="chips.length" class="chips">
             <button v-for="c in chips" :key="c.label" :aria-label="'移除篩選 ' + c.label" class="chip" @click="c.remove">
@@ -226,9 +260,17 @@ const onClear = (field: ListField) => filter[field] = []
 </template>
 
 <style scoped>
+/* The upper block stays in place. Under it, the filters and the sessions each scroll on their own. */
 .app {
-  min-height: 100%;
-  padding: 20px 28px 40px;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 20px 28px 0;
+}
+
+.upper {
+  flex: none;
 }
 
 /* ---- top bar ---- */
@@ -236,6 +278,10 @@ const onClear = (field: ListField) => filter[field] = []
   display: flex;
   align-items: center;
   gap: 22px;
+}
+
+.top .refresh + .refresh {
+  margin-left: -12px;
 }
 
 h1 {
@@ -268,7 +314,7 @@ h1 {
 
 .segmented button[aria-pressed="true"] {
   background: var(--lamp);
-  color: #1c1503;
+  color: var(--on-lamp);
   font-weight: 600;
 }
 
@@ -297,6 +343,11 @@ h1 {
 .refresh:hover,
 .preset:hover {
   border-color: var(--ink-soft);
+}
+
+.preset[aria-pressed="true"] {
+  border-color: var(--lamp);
+  color: var(--lamp-strong);
 }
 
 .refresh:disabled {
@@ -361,12 +412,29 @@ h1 {
   color: var(--lamp-strong);
 }
 
+/* Source on the left, the timeline on the right. The columns line up with the rail and the sessions below. */
+.chart-row {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 0 40px;
+  margin-top: 22px;
+}
+
+.chart {
+  min-width: 0;
+}
+
+.source-block :deep(.facet) {
+  border-top: 0;
+  padding-top: 0;
+}
+
 .timeline-head {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
   gap: 6px 14px;
-  margin: 24px 0 2px;
+  margin: 0 0 2px;
 }
 
 h2 {
@@ -397,28 +465,45 @@ h2 .soft {
 
 /* ---- body: the facets beside the sessions ---- */
 .body {
+  flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: 250px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 0 40px;
-  margin-top: 26px;
+  margin-top: 16px;
 }
 
+/* Each column is its own scrolling block. The side padding holds the hover background of a value,
+   which is wider than its text, and keeps the scrollbar clear of the numbers. */
 .rail {
-  align-self: start;
+  min-height: 0;
+  overflow: hidden auto;
+  margin-left: -8px;
+  padding: 0 12px 40px 8px;
 }
 
+/* The sessions' scrollbar sits at the window's edge, not inside the page's side padding. */
 main {
   min-width: 0;
-  border-top: 1px solid var(--line);
-  padding-top: 14px;
+  min-height: 0;
+  overflow-y: auto;
+  margin-right: -28px;
+  padding: 0 28px 40px 0;
 }
 
+/* Stays at the top of the scrolling block: the active filters are always in sight. */
 .main-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
   gap: 8px 18px;
-  margin-bottom: 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  background: var(--ground);
 }
 
 .chips {
@@ -434,7 +519,7 @@ main {
   gap: 8px;
   border: 1px solid var(--lamp);
   border-radius: 999px;
-  background: rgba(245, 184, 61, 0.1);
+  background: var(--lamp-wash);
   padding: 2px 8px 2px 12px;
 }
 
@@ -445,7 +530,7 @@ main {
 }
 
 .chip:hover {
-  background: rgba(245, 184, 61, 0.22);
+  background: var(--lamp-wash-strong);
 }
 
 .chips .quiet {
@@ -476,8 +561,14 @@ code {
 }
 
 @media (max-width: 900px) {
-  .body {
+  .body,
+  .chart-row {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* One column: the filters take a third of the height, above the sessions. */
+  .body {
+    grid-template-rows: minmax(0, 1fr) minmax(0, 2fr);
   }
 
   .hint {

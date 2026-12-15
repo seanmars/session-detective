@@ -129,7 +129,7 @@ const hasSubagents = (d: store.SessionDetail) => d.withSubagents.requests > d.se
   overflow-y: auto;
   background: var(--raised);
   border-left: 1px solid var(--line);
-  box-shadow: -18px 0 40px rgba(3, 14, 16, 0.5);
+  box-shadow: -18px 0 40px var(--shadow);
   animation: slide-in 0.2s ease-out;
 }
 
@@ -222,7 +222,7 @@ th.num {
 
 td {
   padding: 7px 0 7px 12px;
-  border-bottom: 1px solid rgba(35, 80, 90, 0.7);
+  border-bottom: 1px solid var(--line-soft);
   vertical-align: top;
 }
 

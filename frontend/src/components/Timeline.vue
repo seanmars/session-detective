@@ -160,7 +160,7 @@ function isLit(day: string, i: number): boolean {
 
 .plot:hover .slot:hover,
 .dragging .slot.lit {
-  background: rgba(245, 184, 61, 0.09);
+  background: var(--lamp-wash);
 }
 
 /* Square at the baseline, rounded at the data end. A day outside the selected range is quiet. */
@@ -179,7 +179,7 @@ function isLit(day: string, i: number): boolean {
 }
 
 .slot:hover .bar {
-  background: var(--lamp-strong);
+  background: var(--mark-hover);
 }
 
 .months {
