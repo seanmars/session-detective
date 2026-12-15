@@ -1,0 +1,462 @@
+{
+  "Requests": [
+    {
+      "ID": "msg-1|req-1",
+      "Source": "claude-code",
+      "SessionID": "session-1",
+      "IsSubagent": false,
+      "Time": "2026-11-19T16:03:50.262Z",
+      "Model": {
+        "String": "claude-opus-5-5",
+        "Valid": true
+      },
+      "Effort": {
+        "String": "high",
+        "Valid": true
+      },
+      "CLIVersion": {
+        "String": "2.1.328",
+        "Valid": true
+      },
+      "Input": {
+        "Int64": 2,
+        "Valid": true
+      },
+      "Output": {
+        "Int64": 94,
+        "Valid": true
+      },
+      "CacheWrite": {
+        "Int64": 1858,
+        "Valid": true
+      },
+      "CacheRead": {
+        "Int64": 21153,
+        "Valid": true
+      },
+      "Agent": {
+        "String": "main",
+        "Valid": true
+      }
+    },
+    {
+      "ID": "msg-2|req-2",
+      "Source": "claude-code",
+      "SessionID": "session-1",
+      "IsSubagent": false,
+      "Time": "2026-11-19T16:09:41.126Z",
+      "Model": {
+        "String": "claude-opus-5-5",
+        "Valid": true
+      },
+      "Effort": {
+        "String": "high",
+        "Valid": true
+      },
+      "CLIVersion": {
+        "String": "2.1.328",
+        "Valid": true
+      },
+      "Input": {
+        "Int64": 2,
+        "Valid": true
+      },
+      "Output": {
+        "Int64": 149,
+        "Valid": true
+      },
+      "CacheWrite": {
+        "Int64": 12045,
+        "Valid": true
+      },
+      "CacheRead": {
+        "Int64": 23105,
+        "Valid": true
+      },
+      "Agent": {
+        "String": "main",
+        "Valid": true
+      }
+    },
+    {
+      "ID": "msg-3|req-3",
+      "Source": "claude-code",
+      "SessionID": "session-1",
+      "IsSubagent": false,
+      "Time": "2026-11-19T16:09:44.609Z",
+      "Model": {
+        "String": "claude-opus-5-5",
+        "Valid": true
+      },
+      "Effort": {
+        "String": "high",
+        "Valid": true
+      },
+      "CLIVersion": {
+        "String": "2.1.328",
+        "Valid": true
+      },
+      "Input": {
+        "Int64": 2,
+        "Valid": true
+      },
+      "Output": {
+        "Int64": 163,
+        "Valid": true
+      },
+      "CacheWrite": {
+        "Int64": 295,
+        "Valid": true
+      },
+      "CacheRead": {
+        "Int64": 35150,
+        "Valid": true
+      },
+      "Agent": {
+        "String": "main",
+        "Valid": true
+      }
+    },
+    {
+      "ID": "msg-4|req-4",
+      "Source": "claude-code",
+      "SessionID": "session-1",
+      "IsSubagent": false,
+      "Time": "2026-11-19T16:09:47.058Z",
+      "Model": {
+        "String": "claude-opus-5-5",
+        "Valid": true
+      },
+      "Effort": {
+        "String": "high",
+        "Valid": true
+      },
+      "CLIVersion": {
+        "String": "2.1.328",
+        "Valid": true
+      },
+      "Input": {
+        "Int64": 2,
+        "Valid": true
+      },
+      "Output": {
+        "Int64": 234,
+        "Valid": true
+      },
+      "CacheWrite": {
+        "Int64": 938,
+        "Valid": true
+      },
+      "CacheRead": {
+        "Int64": 35445,
+        "Valid": true
+      },
+      "Agent": {
+        "String": "main",
+        "Valid": true
+      }
+    },
+    {
+      "ID": "msg-5|req-5",
+      "Source": "claude-code",
+      "SessionID": "session-1",
+      "IsSubagent": false,
+      "Time": "2026-11-19T16:09:50.402Z",
+      "Model": {
+        "String": "claude-opus-5-5",
+        "Valid": true
+      },
+      "Effort": {
+        "String": "high",
+        "Valid": true
+      },
+      "CLIVersion": {
+        "String": "2.1.328",
+        "Valid": true
+      },
+      "Input": {
+        "Int64": 2,
+        "Valid": true
+      },
+      "Output": {
+        "Int64": 258,
+        "Valid": true
+      },
+      "CacheWrite": {
+        "Int64": 454,
+        "Valid": true
+      },
+      "CacheRead": {
+        "Int64": 36383,
+        "Valid": true
+      },
+      "Agent": {
+        "String": "main",
+        "Valid": true
+      }
+    },
+    {
+      "ID": "msg-6|req-6",
+      "Source": "claude-code",
+      "SessionID": "session-1",
+      "IsSubagent": false,
+      "Time": "2026-11-19T16:09:56.437Z",
+      "Model": {
+        "String": "claude-opus-5-5",
+        "Valid": true
+      },
+      "Effort": {
+        "String": "high",
+        "Valid": true
+      },
+      "CLIVersion": {
+        "String": "2.1.328",
+        "Valid": true
+      },
+      "Input": {
+        "Int64": 2,
+        "Valid": true
+      },
+      "Output": {
+        "Int64": 412,
+        "Valid": true
+      },
+      "CacheWrite": {
+        "Int64": 428,
+        "Valid": true
+      },
+      "CacheRead": {
+        "Int64": 36837,
+        "Valid": true
+      },
+      "Agent": {
+        "String": "main",
+        "Valid": true
+      }
+    },
+    {
+      "ID": "msg-7|req-7",
+      "Source": "claude-code",
+      "SessionID": "session-1",
+      "IsSubagent": false,
+      "Time": "2026-11-19T16:10:12.856Z",
+      "Model": {
+        "String": "claude-opus-5-5",
+        "Valid": true
+      },
+      "Effort": {
+        "String": "high",
+        "Valid": true
+      },
+      "CLIVersion": {
+        "String": "2.1.328",
+        "Valid": true
+      },
+      "Input": {
+        "Int64": 2,
+        "Valid": true
+      },
+      "Output": {
+        "Int64": 123,
+        "Valid": true
+      },
+      "CacheWrite": {
+        "Int64": 55,
+        "Valid": true
+      },
+      "CacheRead": {
+        "Int64": 37677,
+        "Valid": true
+      },
+      "Agent": {
+        "String": "main",
+        "Valid": true
+      }
+    },
+    {
+      "ID": "msg-8|req-8",
+      "Source": "claude-code",
+      "SessionID": "session-1",
+      "IsSubagent": false,
+      "Time": "2026-11-19T16:10:15.42Z",
+      "Model": {
+        "String": "claude-opus-5-5",
+        "Valid": true
+      },
+      "Effort": {
+        "String": "high",
+        "Valid": true
+      },
+      "CLIVersion": {
+        "String": "2.1.328",
+        "Valid": true
+      },
+      "Input": {
+        "Int64": 2,
+        "Valid": true
+      },
+      "Output": {
+        "Int64": 303,
+        "Valid": true
+      },
+      "CacheWrite": {
+        "Int64": 5230,
+        "Valid": true
+      },
+      "CacheRead": {
+        "Int64": 37732,
+        "Valid": true
+      },
+      "Agent": {
+        "String": "main",
+        "Valid": true
+      }
+    },
+    {
+      "ID": "msg-9|req-9",
+      "Source": "claude-code",
+      "SessionID": "session-1",
+      "IsSubagent": false,
+      "Time": "2026-11-19T16:10:18.529Z",
+      "Model": {
+        "String": "claude-opus-5-5",
+        "Valid": true
+      },
+      "Effort": {
+        "String": "high",
+        "Valid": true
+      },
+      "CLIVersion": {
+        "String": "2.1.328",
+        "Valid": true
+      },
+      "Input": {
+        "Int64": 2,
+        "Valid": true
+      },
+      "Output": {
+        "Int64": 231,
+        "Valid": true
+      },
+      "CacheWrite": {
+        "Int64": 1087,
+        "Valid": true
+      },
+      "CacheRead": {
+        "Int64": 42962,
+        "Valid": true
+      },
+      "Agent": {
+        "String": "main",
+        "Valid": true
+      }
+    },
+    {
+      "ID": "msg-10|req-10",
+      "Source": "claude-code",
+      "SessionID": "session-2",
+      "IsSubagent": true,
+      "Time": "2026-11-19T15:29:44.226Z",
+      "Model": {
+        "String": "claude-opus-5-5",
+        "Valid": true
+      },
+      "Effort": {
+        "String": "high",
+        "Valid": true
+      },
+      "CLIVersion": {
+        "String": "2.1.328",
+        "Valid": true
+      },
+      "Input": {
+        "Int64": 2,
+        "Valid": true
+      },
+      "Output": {
+        "Int64": 155,
+        "Valid": true
+      },
+      "CacheWrite": {
+        "Int64": 12234,
+        "Valid": true
+      },
+      "CacheRead": {
+        "Int64": 11933,
+        "Valid": true
+      },
+      "Agent": {
+        "String": "",
+        "Valid": false
+      }
+    },
+    {
+      "ID": "msg-11|req-11",
+      "Source": "claude-code",
+      "SessionID": "session-2",
+      "IsSubagent": true,
+      "Time": "2026-11-19T15:29:47.668Z",
+      "Model": {
+        "String": "claude-opus-5-5",
+        "Valid": true
+      },
+      "Effort": {
+        "String": "high",
+        "Valid": true
+      },
+      "CLIVersion": {
+        "String": "2.1.328",
+        "Valid": true
+      },
+      "Input": {
+        "Int64": 2,
+        "Valid": true
+      },
+      "Output": {
+        "Int64": 6293,
+        "Valid": true
+      },
+      "CacheWrite": {
+        "Int64": 10773,
+        "Valid": true
+      },
+      "CacheRead": {
+        "Int64": 24167,
+        "Valid": true
+      },
+      "Agent": {
+        "String": "",
+        "Valid": false
+      }
+    }
+  ],
+  "Sessions": [
+    {
+      "ID": "session-1",
+      "Source": "claude-code",
+      "Project": {
+        "String": "C:\\work\\project",
+        "Valid": true
+      },
+      "Title": {
+        "String": "fixture title",
+        "Valid": true
+      }
+    },
+    {
+      "ID": "session-2",
+      "Source": "claude-code",
+      "Project": {
+        "String": "C:\\work\\project",
+        "Valid": true
+      },
+      "Title": {
+        "String": "",
+        "Valid": false
+      }
+    }
+  ],
+  "Skipped": null,
+  "Bytes": 17909,
+  "Lines": 40
+}

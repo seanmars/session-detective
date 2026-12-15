@@ -5,7 +5,6 @@ __pycache__/
 *.egg
 .venv/
 venv/
-build/
 dist/
 .pytest_cache/
 .mypy_cache/
@@ -49,6 +48,10 @@ bin/
 go.work
 go.work.sum
 vendor/
+
+# Wails (build/ holds tracked app assets; only its output is ignored)
+build/bin/
+frontend/dist/
 
 # Environment
 .env

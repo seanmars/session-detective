@@ -1,0 +1,255 @@
+{
+  "Requests": [
+    {
+      "ID": "msg-1|req-1",
+      "Source": "claude-code",
+      "SessionID": "session-1",
+      "IsSubagent": false,
+      "Time": "2026-11-16T14:45:54.397Z",
+      "Model": {
+        "String": "claude-sonnet-5-5",
+        "Valid": true
+      },
+      "Effort": {
+        "String": "medium",
+        "Valid": true
+      },
+      "CLIVersion": {
+        "String": "2.1.325",
+        "Valid": true
+      },
+      "Input": {
+        "Int64": 2,
+        "Valid": true
+      },
+      "Output": {
+        "Int64": 181,
+        "Valid": true
+      },
+      "CacheWrite": {
+        "Int64": 34700,
+        "Valid": true
+      },
+      "CacheRead": {
+        "Int64": 0,
+        "Valid": true
+      },
+      "Agent": {
+        "String": "main",
+        "Valid": true
+      }
+    },
+    {
+      "ID": "msg-2|req-2",
+      "Source": "claude-code",
+      "SessionID": "session-1",
+      "IsSubagent": false,
+      "Time": "2026-11-16T14:45:58.32Z",
+      "Model": {
+        "String": "claude-sonnet-5-5",
+        "Valid": true
+      },
+      "Effort": {
+        "String": "medium",
+        "Valid": true
+      },
+      "CLIVersion": {
+        "String": "2.1.325",
+        "Valid": true
+      },
+      "Input": {
+        "Int64": 2,
+        "Valid": true
+      },
+      "Output": {
+        "Int64": 164,
+        "Valid": true
+      },
+      "CacheWrite": {
+        "Int64": 2339,
+        "Valid": true
+      },
+      "CacheRead": {
+        "Int64": 34700,
+        "Valid": true
+      },
+      "Agent": {
+        "String": "main",
+        "Valid": true
+      }
+    },
+    {
+      "ID": "msg-3|req-3",
+      "Source": "claude-code",
+      "SessionID": "session-1",
+      "IsSubagent": false,
+      "Time": "2026-11-16T14:46:00.209Z",
+      "Model": {
+        "String": "claude-sonnet-5-5",
+        "Valid": true
+      },
+      "Effort": {
+        "String": "medium",
+        "Valid": true
+      },
+      "CLIVersion": {
+        "String": "2.1.325",
+        "Valid": true
+      },
+      "Input": {
+        "Int64": 2,
+        "Valid": true
+      },
+      "Output": {
+        "Int64": 154,
+        "Valid": true
+      },
+      "CacheWrite": {
+        "Int64": 4968,
+        "Valid": true
+      },
+      "CacheRead": {
+        "Int64": 37039,
+        "Valid": true
+      },
+      "Agent": {
+        "String": "main",
+        "Valid": true
+      }
+    },
+    {
+      "ID": "msg-4|req-4",
+      "Source": "claude-code",
+      "SessionID": "session-1",
+      "IsSubagent": false,
+      "Time": "2026-11-16T14:46:44.607Z",
+      "Model": {
+        "String": "claude-sonnet-5-5",
+        "Valid": true
+      },
+      "Effort": {
+        "String": "medium",
+        "Valid": true
+      },
+      "CLIVersion": {
+        "String": "2.1.325",
+        "Valid": true
+      },
+      "Input": {
+        "Int64": 2,
+        "Valid": true
+      },
+      "Output": {
+        "Int64": 5566,
+        "Valid": true
+      },
+      "CacheWrite": {
+        "Int64": 22569,
+        "Valid": true
+      },
+      "CacheRead": {
+        "Int64": 42007,
+        "Valid": true
+      },
+      "Agent": {
+        "String": "main",
+        "Valid": true
+      }
+    },
+    {
+      "ID": "msg-5|req-5",
+      "Source": "claude-code",
+      "SessionID": "session-1",
+      "IsSubagent": false,
+      "Time": "2026-11-16T14:46:49.2Z",
+      "Model": {
+        "String": "claude-sonnet-5-5",
+        "Valid": true
+      },
+      "Effort": {
+        "String": "medium",
+        "Valid": true
+      },
+      "CLIVersion": {
+        "String": "2.1.325",
+        "Valid": true
+      },
+      "Input": {
+        "Int64": 2,
+        "Valid": true
+      },
+      "Output": {
+        "Int64": 1650,
+        "Valid": true
+      },
+      "CacheWrite": {
+        "Int64": 5952,
+        "Valid": true
+      },
+      "CacheRead": {
+        "Int64": 64576,
+        "Valid": true
+      },
+      "Agent": {
+        "String": "main",
+        "Valid": true
+      }
+    },
+    {
+      "ID": "msg-6|req-6",
+      "Source": "claude-code",
+      "SessionID": "session-1",
+      "IsSubagent": false,
+      "Time": "2026-11-16T14:47:00.158Z",
+      "Model": {
+        "String": "claude-sonnet-5-5",
+        "Valid": true
+      },
+      "Effort": {
+        "String": "medium",
+        "Valid": true
+      },
+      "CLIVersion": {
+        "String": "2.1.325",
+        "Valid": true
+      },
+      "Input": {
+        "Int64": 2,
+        "Valid": true
+      },
+      "Output": {
+        "Int64": 439,
+        "Valid": true
+      },
+      "CacheWrite": {
+        "Int64": 1828,
+        "Valid": true
+      },
+      "CacheRead": {
+        "Int64": 70528,
+        "Valid": true
+      },
+      "Agent": {
+        "String": "main",
+        "Valid": true
+      }
+    }
+  ],
+  "Sessions": [
+    {
+      "ID": "session-1",
+      "Source": "claude-code",
+      "Project": {
+        "String": "C:\\work\\project",
+        "Valid": true
+      },
+      "Title": {
+        "String": "fixture title",
+        "Valid": true
+      }
+    }
+  ],
+  "Skipped": null,
+  "Bytes": 13103,
+  "Lines": 30
+}

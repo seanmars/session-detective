@@ -1,0 +1,177 @@
+{
+  "Requests": [
+    {
+      "ID": "msg-1|req-1",
+      "Source": "claude-code",
+      "SessionID": "session-1",
+      "IsSubagent": false,
+      "Time": "2026-12-15T11:32:28.557Z",
+      "Model": {
+        "String": "claude-fable-5-2",
+        "Valid": true
+      },
+      "Effort": {
+        "String": "medium",
+        "Valid": true
+      },
+      "CLIVersion": {
+        "String": "2.1.347",
+        "Valid": true
+      },
+      "Input": {
+        "Int64": 2,
+        "Valid": true
+      },
+      "Output": {
+        "Int64": 905,
+        "Valid": true
+      },
+      "CacheWrite": {
+        "Int64": 37430,
+        "Valid": true
+      },
+      "CacheRead": {
+        "Int64": 0,
+        "Valid": true
+      },
+      "Agent": {
+        "String": "main",
+        "Valid": true
+      }
+    },
+    {
+      "ID": "msg-2|req-2",
+      "Source": "claude-code",
+      "SessionID": "session-1",
+      "IsSubagent": false,
+      "Time": "2026-12-15T11:32:38.236Z",
+      "Model": {
+        "String": "claude-fable-5-2",
+        "Valid": true
+      },
+      "Effort": {
+        "String": "medium",
+        "Valid": true
+      },
+      "CLIVersion": {
+        "String": "2.1.347",
+        "Valid": true
+      },
+      "Input": {
+        "Int64": 2,
+        "Valid": true
+      },
+      "Output": {
+        "Int64": 1223,
+        "Valid": true
+      },
+      "CacheWrite": {
+        "Int64": 4065,
+        "Valid": true
+      },
+      "CacheRead": {
+        "Int64": 37430,
+        "Valid": true
+      },
+      "Agent": {
+        "String": "main",
+        "Valid": true
+      }
+    },
+    {
+      "ID": "msg-3|req-3",
+      "Source": "claude-code",
+      "SessionID": "session-1",
+      "IsSubagent": false,
+      "Time": "2026-12-15T11:34:32.027Z",
+      "Model": {
+        "String": "claude-fable-5-2",
+        "Valid": true
+      },
+      "Effort": {
+        "String": "medium",
+        "Valid": true
+      },
+      "CLIVersion": {
+        "String": "2.1.347",
+        "Valid": true
+      },
+      "Input": {
+        "Int64": 2,
+        "Valid": true
+      },
+      "Output": {
+        "Int64": 4741,
+        "Valid": true
+      },
+      "CacheWrite": {
+        "Int64": 6704,
+        "Valid": true
+      },
+      "CacheRead": {
+        "Int64": 41495,
+        "Valid": true
+      },
+      "Agent": {
+        "String": "main",
+        "Valid": true
+      }
+    },
+    {
+      "ID": "msg-4|req-4",
+      "Source": "claude-code",
+      "SessionID": "session-1",
+      "IsSubagent": true,
+      "Time": "2026-12-15T11:34:54.897Z",
+      "Model": {
+        "String": "claude-haiku-5-5",
+        "Valid": true
+      },
+      "Effort": {
+        "String": "medium",
+        "Valid": true
+      },
+      "CLIVersion": {
+        "String": "2.1.347",
+        "Valid": true
+      },
+      "Input": {
+        "Int64": 2,
+        "Valid": true
+      },
+      "Output": {
+        "Int64": 1159,
+        "Valid": true
+      },
+      "CacheWrite": {
+        "Int64": 4003,
+        "Valid": true
+      },
+      "CacheRead": {
+        "Int64": 0,
+        "Valid": true
+      },
+      "Agent": {
+        "String": "",
+        "Valid": false
+      }
+    }
+  ],
+  "Sessions": [
+    {
+      "ID": "session-1",
+      "Source": "claude-code",
+      "Project": {
+        "String": "C:\\work\\project",
+        "Valid": true
+      },
+      "Title": {
+        "String": "fixture title",
+        "Valid": true
+      }
+    }
+  ],
+  "Skipped": null,
+  "Bytes": 17882,
+  "Lines": 40
+}

@@ -1,0 +1,3 @@
+# The golden test compares bytes, and a fixture's size is part of the result: keep line endings as they are.
+*.jsonl -text
+*.golden.json -text
