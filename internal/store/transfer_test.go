@@ -303,6 +303,7 @@ func TestImportRefusesAFileItCannotTrustAndLeavesTheStoreAsItWas(t *testing.T) {
 		"no version":                 changed("unversioned.sqlite", `PRAGMA user_version = 0`),
 		"a missing column":           changed("column.sqlite", `ALTER TABLE tool_call DROP COLUMN name`),
 		"a missing table":            changed("table.sqlite", `DROP TABLE skill_use`),
+		"a view in place of a table": changed("view.sqlite", `ALTER TABLE tool_call RENAME TO hidden; CREATE VIEW tool_call AS SELECT id, request_id, name FROM hidden`),
 		// The requests of this file are added before its session is refused: they must be taken back.
 		"a row the store refuses": changed("null.sqlite", `INSERT INTO session (id) VALUES ('x')`),
 	} {

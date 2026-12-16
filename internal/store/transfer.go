@@ -130,8 +130,17 @@ func checkExportFile(db *sql.DB) error {
 		return errors.New("the export was made by a newer version of Session Detective")
 	}
 	for _, t := range transferTables {
+		// A view has columns too, and reading it would run the SELECT that the file gives for it.
+		var isTable bool
+		err := db.QueryRow(`SELECT count(*) = 1 FROM transfer.sqlite_master WHERE type = 'table' AND name = ?`, t.name).Scan(&isTable)
+		if err != nil {
+			return err
+		}
+		if !isTable {
+			return fmt.Errorf("the export is damaged: it has no table %s", t.name)
+		}
 		var columns int
-		err := db.QueryRow(`SELECT count(*) FROM pragma_table_info(?, 'transfer') WHERE instr(?, ', ' || name || ',') > 0`,
+		err = db.QueryRow(`SELECT count(*) FROM pragma_table_info(?, 'transfer') WHERE instr(?, ', ' || name || ',') > 0`,
 			t.name, ", "+t.columns+",").Scan(&columns)
 		if err != nil {
 			return err
