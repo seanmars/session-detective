@@ -9,7 +9,7 @@ const labels: Record<Theme, string> = {system: '跟隨系統', light: '淺色', 
 
 function stored(): Theme {
   const value = localStorage.getItem(KEY)
-  return order.includes(value as Theme) ? value as Theme : 'system'
+  return order.includes(value as Theme) ? value as Theme : 'light'
 }
 
 export const theme = ref<Theme>(stored())

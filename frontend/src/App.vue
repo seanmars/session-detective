@@ -38,17 +38,26 @@ function setLength(days: number) {
   setRange(addDays(today, -(days - 1)), today)
 }
 
-// From the first day that has data to today.
+const today = () => localDay(new Date())
+
+// No range is every day. The date inputs then show the first day that has data and today.
 function setAllDays() {
-  const today = localDay(new Date())
-  setRange(dayDomain.value.first || today, today)
+  setRange('', '')
 }
 
-const today = () => localDay(new Date())
+const shownFrom = computed({
+  get: () => filter.from || dayDomain.value.first,
+  set: (day: string) => filter.from = day,
+})
+const shownTo = computed({
+  get: () => filter.to || (dayDomain.value.first ? today() : ''),
+  set: (day: string) => filter.to = day,
+})
 
 // The length of the range that is set now, to mark the button that matches it.
 const rangeDays = computed(() => filter.from && filter.to ? daysIn(filter.from, filter.to) : 0)
-const isAllDays = computed(() => filter.from !== '' && filter.from === dayDomain.value.first && filter.to === localDay(new Date()))
+const hasNoRange = computed(() => filter.from === '' && filter.to === '')
+const isAllDays = computed(() => hasNoRange.value || (filter.from !== '' && filter.from === dayDomain.value.first && filter.to === localDay(new Date())))
 
 function setRange(from: string, to: string) {
   filter.from = from
@@ -213,8 +222,8 @@ const onClear = (field: ListField) => filter[field] = []
         <span class="dates">
           <button :aria-pressed="isAllDays" class="preset" @click="setAllDays">全部</button>
           <button v-for="n in lengths" :key="n" :aria-pressed="!isAllDays && rangeDays === n && filter.to === today()" class="preset" @click="setLength(n)">{{ n }} 天</button>
-          <label><span class="soft">從</span> <input v-model="filter.from" type="date"></label>
-          <label><span class="soft">到</span> <input v-model="filter.to" type="date"></label>
+          <label><span class="soft">從</span> <input v-model="shownFrom" type="date"></label>
+          <label><span class="soft">到</span> <input v-model="shownTo" type="date"></label>
         </span>
       </div>
       <Timeline :first="dayDomain.first" :from="filter.from" :last="dayDomain.last" :measure="measure" :rows="byDay"
