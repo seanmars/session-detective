@@ -17,12 +17,31 @@ import * as ingest$0 from "./internal/ingest/models.js";
 // @ts-ignore: Unused imports
 import * as store$0 from "./internal/store/models.js";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
 /**
  * Breakdown returns the measures of the filtered requests for each value of a dimension:
  * "day", "source", "model", "effort" or "cliVersion".
  */
 export function Breakdown(filter: store$0.Filter, dimension: string): $CancellablePromise<store$0.Row[] | null> {
     return $Call.ByID(2425977228, filter, dimension);
+}
+
+/**
+ * ExportData asks the user for a file and writes the session data of the store to it.
+ * It returns the file's path, or "" when the user chose no file.
+ */
+export function ExportData(): $CancellablePromise<string> {
+    return $Call.ByID(2129581603);
+}
+
+/**
+ * ImportData asks the user for an export file and adds its session data to the store.
+ */
+export function ImportData(): $CancellablePromise<$models.Imported> {
+    return $Call.ByID(413583092);
 }
 
 /**

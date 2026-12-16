@@ -235,6 +235,12 @@ func (s *Store) InsertRequests(requests []Request) (int, error) {
 	return added, tx.Commit()
 }
 
+// sessionConflict is what happens to a session that is stored already: a later value replaces
+// an earlier one, but never with NULL.
+const sessionConflict = `ON CONFLICT (id) DO UPDATE SET
+	project = coalesce(excluded.project, session.project),
+	title   = coalesce(excluded.title, session.title)`
+
 // UpsertSessions stores the sessions. A later value replaces an earlier one, but never with NULL.
 func (s *Store) UpsertSessions(sessions []Session) error {
 	tx, err := s.db.Begin()
@@ -243,10 +249,7 @@ func (s *Store) UpsertSessions(sessions []Session) error {
 	}
 	defer tx.Rollback()
 
-	stmt, err := tx.Prepare(`INSERT INTO session VALUES (?,?,?,?)
-		ON CONFLICT (id) DO UPDATE SET
-			project = coalesce(excluded.project, project),
-			title   = coalesce(excluded.title, title)`)
+	stmt, err := tx.Prepare(`INSERT INTO session VALUES (?,?,?,?) ` + sessionConflict)
 	if err != nil {
 		return err
 	}

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"session-detective/internal/ingest"
 	"session-detective/internal/store"
@@ -18,7 +19,7 @@ type App struct {
 	st      *store.Store
 	openErr error // why the store could not be opened; every method returns it
 
-	refresh sync.Mutex // one ingest at a time: two at once read the same source files
+	refresh sync.Mutex // one ingest, export or import at a time: an export holds the data of one moment
 }
 
 func NewApp() *App {
@@ -67,6 +68,59 @@ func (a *App) Refresh() (ingest.Summary, error) {
 	a.refresh.Lock()
 	defer a.refresh.Unlock()
 	return ingest.Run(a.st, roots)
+}
+
+const exportFilter = "*.sqlite"
+
+// chosen returns the path that a file dialog gave, or "" when the user chose no file.
+// Windows reports a closed dialog as an error and the other systems as an empty path, and Wails
+// has no error value to tell a closed dialog from a failed one: both mean that no file was chosen.
+func chosen(path string, err error) string {
+	if err != nil {
+		return ""
+	}
+	return path
+}
+
+// ExportData asks the user for a file and writes the session data of the store to it.
+// It returns the file's path, or "" when the user chose no file.
+func (a *App) ExportData() (string, error) {
+	if a.openErr != nil {
+		return "", a.openErr
+	}
+	path := chosen(application.Get().Dialog.SaveFile().
+		SetFilename("session-detective-"+time.Now().Format("20060102")+".sqlite").
+		AddFilter("Session Detective export", exportFilter).
+		PromptForSingleSelection())
+	if path == "" {
+		return "", nil
+	}
+	a.refresh.Lock()
+	defer a.refresh.Unlock()
+	return path, a.st.Export(path)
+}
+
+// Imported says what ImportData did.
+type Imported struct {
+	Path          string `json:"path"`          // the export file; "" when the user chose no file
+	RequestsAdded int    `json:"requestsAdded"` // requests the store did not hold before
+}
+
+// ImportData asks the user for an export file and adds its session data to the store.
+func (a *App) ImportData() (Imported, error) {
+	if a.openErr != nil {
+		return Imported{}, a.openErr
+	}
+	path := chosen(application.Get().Dialog.OpenFile().
+		AddFilter("Session Detective export", exportFilter).
+		PromptForSingleSelection())
+	if path == "" {
+		return Imported{}, nil
+	}
+	a.refresh.Lock()
+	defer a.refresh.Unlock()
+	added, err := a.st.Import(path)
+	return Imported{Path: path, RequestsAdded: added}, err
 }
 
 // Breakdown returns the measures of the filtered requests for each value of a dimension:

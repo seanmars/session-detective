@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import {computed, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue'
-import {Breakdown, Refresh, Sessions, SkippedCount, Skills, Tools, Totals} from '../bindings/session-detective/app'
+import {Breakdown, ExportData, ImportData, Refresh, Sessions, SkippedCount, Skills, Tools, Totals} from '../bindings/session-detective/app'
 import type * as store from '../bindings/session-detective/internal/store'
 import Facet, {type FacetItem} from './components/Facet.vue'
 import SessionDrawer from './components/SessionDrawer.vue'
@@ -174,6 +174,45 @@ async function refresh() {
   await load()
 }
 
+// The result of an export or an import shows in a toast over the top right corner: the top bar itself stays as it is.
+const toast = ref<{ text: string, failed: boolean } | null>(null)
+const transferring = ref(false)
+let toastTimer = 0
+
+function showToast(text: string, failed = false) {
+  toast.value = {text, failed}
+  clearTimeout(toastTimer)
+  toastTimer = window.setTimeout(() => toast.value = null, failed ? 8000 : 4000)
+}
+
+// Writes the session data of the store to a file that the user chooses. No file chosen changes nothing.
+async function exportData() {
+  transferring.value = true
+  try {
+    const path = await ExportData()
+    if (path) showToast(`已匯出到 ${path}`)
+  } catch (e) {
+    showToast(`匯出失敗: ${errorText(e)}`, true)
+  } finally {
+    transferring.value = false
+  }
+}
+
+// Adds the session data of an export file that the user chooses to the store.
+async function importData() {
+  transferring.value = true
+  try {
+    const result = await ImportData()
+    if (!result.path) return
+    showToast(result.requestsAdded ? `已從檔案匯入 ${exact(result.requestsAdded)} 個新 request` : '已從檔案匯入, 沒有新資料')
+    await load()
+  } catch (e) {
+    showToast(`匯入失敗: ${errorText(e)}`, true)
+  } finally {
+    transferring.value = false
+  }
+}
+
 // The session count and the filter chips stay at the top of the scrolling block. The chips can wrap
 // onto more lines, so the column headings under them need the row's real height to stay below it.
 const mainHead = ref<HTMLElement | null>(null)
@@ -185,7 +224,10 @@ onMounted(() => {
   if (mainHead.value) headObserver.observe(mainHead.value)
   refresh()
 })
-onBeforeUnmount(() => headObserver.disconnect())
+onBeforeUnmount(() => {
+  headObserver.disconnect()
+  clearTimeout(toastTimer)
+})
 
 const onToggle = (field: ListField, key: string) => toggle(filter, field, key)
 const onClear = (field: ListField) => filter[field] = []
@@ -205,8 +247,10 @@ const onClear = (field: ListField) => filter[field] = []
         <span v-else>{{ status }}</span>
         <span v-if="skipped" class="skipped" title="這些來源紀錄的格式無法解析. 其他資料已照常匯入.">有 {{ exact(skipped) }} 筆紀錄無法解析, 已跳過</span>
       </p>
+      <button :disabled="importing || transferring" class="refresh" title="把所有 session 資料寫成一個檔案" @click="exportData">匯出資料</button>
+      <button :disabled="importing || transferring" class="refresh" title="把匯出的檔案併入目前的資料" @click="importData">匯入資料</button>
       <button class="refresh" title="切換外觀: 跟隨系統, 淺色, 深色" @click="nextTheme">外觀: {{ themeLabel(theme) }}</button>
-      <button :disabled="importing" class="refresh" @click="refresh">重新匯入</button>
+      <button :disabled="importing || transferring" class="refresh" @click="refresh">重新匯入</button>
     </header>
 
     <p v-if="error" class="error">發生錯誤: {{ error }}</p>
@@ -287,6 +331,8 @@ const onClear = (field: ListField) => filter[field] = []
     </div>
 
     <SessionDrawer v-if="open" :session="open" @close="open = null"/>
+
+    <div v-if="toast" :class="{failed: toast.failed}" :role="toast.failed ? 'alert' : 'status'" class="toast">{{ toast.text }}</div>
 
     <div v-if="tooltip.visible && tooltip.row" :style="{left: tooltip.x + 'px', top: tooltip.y + 'px'}" class="tooltip">
       <h3>{{ tooltip.title }}</h3>
@@ -574,6 +620,62 @@ main {
 
 .chips .quiet {
   margin-left: 6px;
+}
+
+/* In the top right corner, above the session panel. A filled block in the lamp color: it is the one
+   thing on the screen that just changed. */
+.toast {
+  position: fixed;
+  top: 20px;
+  right: 28px;
+  z-index: 30;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 300px;
+  max-width: min(520px, 90vw);
+  padding: 16px 22px 16px 18px;
+  border-radius: 10px;
+  background: var(--lamp);
+  color: var(--on-lamp);
+  font-size: var(--size-lead);
+  font-weight: 600;
+  line-height: 1.4;
+  box-shadow: 0 12px 36px var(--shadow), 0 2px 6px var(--shadow);
+  overflow-wrap: anywhere;
+  animation: toast-in 0.22s ease-out;
+}
+
+.toast::before {
+  content: "\2713";
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--on-lamp);
+  color: var(--lamp);
+  font-size: 15px;
+  line-height: 24px;
+  text-align: center;
+}
+
+/* --ground is dark where --alert is light, and light where it is dark: the text keeps its contrast. */
+.toast.failed {
+  background: var(--alert);
+  color: var(--ground);
+}
+
+.toast.failed::before {
+  content: "!";
+  background: var(--ground);
+  color: var(--alert);
+}
+
+@keyframes toast-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
 }
 
 .empty {
