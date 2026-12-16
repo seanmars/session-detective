@@ -341,3 +341,25 @@ func TestIngestWithNoSourceDirectoriesDoesNothing(t *testing.T) {
 		t.Errorf("run = %+v, want nothing", sum)
 	}
 }
+
+func TestIngestStoresATypedSkillWhenItsRequestArrives(t *testing.T) {
+	e := newEnv(t)
+	command := `{"type":"user","uuid":"u1","sessionId":"s1","message":{"role":"user","content":"<command-message>mreq-apply</command-message>\n<command-name>/mreq-apply</command-name>"}}` + "\n"
+	uses := `SELECT count(*) FROM skill_use JOIN request ON request.id = skill_use.request_id WHERE name = 'mreq-apply'`
+
+	e.write(transcript, claudeLine(1)+command)
+	e.run()
+	if n := e.query(uses); n != 0 {
+		t.Errorf("uses before the request that answers the command = %d, want 0", n)
+	}
+	e.add(transcript, claudeLine(2))
+	e.run()
+	e.add(transcript, claudeLine(3))
+	e.run()
+	if n := e.query(uses); n != 1 {
+		t.Errorf("uses that join a request = %d, want 1", n)
+	}
+	if rows, _ := e.totals(); rows != 3 {
+		t.Errorf("requests = %d, want 3", rows)
+	}
+}

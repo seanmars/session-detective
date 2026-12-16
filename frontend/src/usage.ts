@@ -35,8 +35,8 @@ export const dimensions = [
 ] as const
 
 export type Dimension = typeof dimensions[number]
-// Tool is a filter too, but no dimension of a request: a request calls none, one or several tools.
-export type ListField = Dimension['field'] | 'tools'
+// Tool and skill are filters too, but no dimensions of a request: a request uses none, one or several of them.
+export type ListField = Dimension['field'] | 'tools' | 'skills'
 
 export interface Filter {
   from: string
@@ -47,9 +47,10 @@ export interface Filter {
   cliVersions: string[]
   agents: string[]
   tools: string[]
+  skills: string[]
 }
 
-export const emptyFilter = (): Filter => ({from: '', to: '', sources: [], models: [], efforts: [], cliVersions: [], agents: [], tools: []})
+export const emptyFilter = (): Filter => ({from: '', to: '', sources: [], models: [], efforts: [], cliVersions: [], agents: [], tools: [], skills: []})
 
 // A chart of a dimension shows every value of that dimension, so it leaves its own filter out:
 // the other selections still apply. This is what makes the charts filter each other.

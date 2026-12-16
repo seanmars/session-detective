@@ -263,3 +263,57 @@ func TestGolden(t *testing.T) {
 		})
 	}
 }
+
+// typed builds the record that Claude Code writes when the user types the command of a skill.
+func typed(uuid, name string) string {
+	return `{"type":"user","uuid":"` + uuid + `","sessionId":"s1","message":{"role":"user","content":"<command-message>` + name +
+		`</command-message>\n<command-name>/` + name + `</command-name>"}}` + "\n"
+}
+
+func TestParseReadsTheSkillOfASkillToolCall(t *testing.T) {
+	res := parse(t, block(`{"type":"tool_use","id":"toolu_1","name":"Skill","input":{"skill":"group-commit","args":"all"}}`)+
+		block(`{"type":"tool_use","id":"toolu_2","name":"Other","input":{"skill":7}}`)+
+		block(`{"type":"tool_use","id":"toolu_3","name":"Skill","input":{}}`))
+	want := []store.SkillUse{{ID: "toolu_1", Source: store.SourceClaudeCode, RequestID: "msg_1|req_1", Name: "group-commit"}}
+	if !slices.Equal(res.Skills, want) {
+		t.Errorf("skills = %+v\nwant %+v", res.Skills, want)
+	}
+	// A call of the Skill tool stays a tool call, and so does a call whose input has an unexpected form.
+	if len(res.Tools) != 3 {
+		t.Errorf("tools = %+v, want 3", res.Tools)
+	}
+}
+
+func TestParseGivesATypedSkillToTheRequestThatAnswersIt(t *testing.T) {
+	builtIn := `{"type":"user","uuid":"u0","sessionId":"s1","message":{"role":"user","content":"<command-name>/clear</command-name>\n<command-message>clear</command-message>"}}` + "\n"
+	expanded := `{"type":"user","uuid":"u2","isMeta":true,"sessionId":"s1","message":{"role":"user","content":[{"type":"text","text":"<command-message>quoted</command-message>"}]}}` + "\n"
+	subagent := assistant("msg_0", "req_0", usage, `,"isSidechain":true`)
+
+	res := parse(t, builtIn+typed("u1", "mreq:mreq-apply")+expanded+subagent+
+		assistant("msg_1", "req_1", usage, "")+assistant("msg_1", "req_1", usage, "")+assistant("msg_2", "req_2", usage, ""))
+	want := []store.SkillUse{{ID: "u1", Source: store.SourceClaudeCode, RequestID: "msg_1|req_1", Name: "mreq:mreq-apply"}}
+	if !slices.Equal(res.Skills, want) {
+		t.Errorf("skills = %+v\nwant %+v", res.Skills, want)
+	}
+}
+
+func TestParseLeavesAnUnansweredSkillCommandForTheNextCall(t *testing.T) {
+	first := assistant("msg_1", "req_1", usage, "")
+	command := typed("u1", "mreq-apply") + `{"type":"mode","mode":"normal","sessionId":"s1"}` + "\n"
+
+	res := parse(t, first+command)
+	if len(res.Requests) != 1 || len(res.Skills) != 0 || res.Bytes != int64(len(first)) || res.Lines != 1 {
+		t.Fatalf("requests = %d, skills = %+v, bytes = %d, lines = %d; want 1, none, %d, 1",
+			len(res.Requests), res.Skills, res.Bytes, res.Lines, len(first))
+	}
+
+	// The next call reads the command again, now with the request that answers it.
+	next, err := Parse(strings.NewReader(command+assistant("msg_2", "req_2", usage, "")), "a.jsonl", 1+res.Lines, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []store.SkillUse{{ID: "u1", Source: store.SourceClaudeCode, RequestID: "msg_2|req_2", Name: "mreq-apply"}}
+	if !slices.Equal(next.Skills, want) || next.Lines != 3 {
+		t.Errorf("skills = %+v, lines = %d\nwant %+v, 3", next.Skills, next.Lines, want)
+	}
+}

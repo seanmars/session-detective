@@ -296,7 +296,7 @@ func TestToolsCountsTheCallsOfTheFilteredRequests(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The most called first. Bash: 3 calls in sessions s1 and s2. Read: 2 calls, both in s1.
-	want := []ToolRow{{"Bash", 3, 2}, {"Read", 2, 1}, {"run_command", 1, 1}}
+	want := []CallRow{{"Bash", 3, 2}, {"Read", 2, 1}, {"run_command", 1, 1}}
 	if !reflect.DeepEqual(all, want) {
 		t.Errorf("tools = %+v\nwant %+v", all, want)
 	}
@@ -305,7 +305,7 @@ func TestToolsCountsTheCallsOfTheFilteredRequests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []ToolRow{{"Bash", 2, 1}, {"Read", 1, 1}}; !reflect.DeepEqual(opus, want) {
+	if want := []CallRow{{"Bash", 2, 1}, {"Read", 1, 1}}; !reflect.DeepEqual(opus, want) {
 		t.Errorf("tools of opus = %+v\nwant %+v", opus, want)
 	}
 
@@ -350,7 +350,82 @@ func TestSessionDetailListsTheToolsOfTheSessionAndItsSubagents(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Bash twice by the session, Read once by the session and once by its subagent.
-	if want := []ToolRow{{"Bash", 2, 1}, {"Read", 2, 1}}; !reflect.DeepEqual(d.Tools, want) {
+	if want := []CallRow{{"Bash", 2, 1}, {"Read", 2, 1}}; !reflect.DeepEqual(d.Tools, want) {
 		t.Errorf("tools = %+v\nwant %+v", d.Tools, want)
+	}
+}
+
+// seedSkills adds skill uses to seedSessions:
+//
+//	request a (s1, opus, 12-01):   mreq-apply, hc
+//	request c (s2, haiku, 12-02):  mreq-apply
+//	request f (s1 subagent):       hc
+func seedSkills(t *testing.T) *Store {
+	t.Helper()
+	s := seedSessions(t)
+	err := s.InsertSkillUses([]SkillUse{
+		{ID: "1", Source: SourceClaudeCode, RequestID: "a", Name: "mreq-apply"},
+		{ID: "2", Source: SourceClaudeCode, RequestID: "a", Name: "hc"},
+		{ID: "3", Source: SourceClaudeCode, RequestID: "c", Name: "mreq-apply"},
+		{ID: "4", Source: SourceClaudeCode, RequestID: "f", Name: "hc"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func TestSkillsCountsTheUsesOfTheFilteredRequests(t *testing.T) {
+	s := seedSkills(t)
+	all, err := s.Skills(Filter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The same count sorts by name. hc: 2 uses, both in s1. mreq-apply: 2 uses in sessions s1 and s2.
+	if want := []CallRow{{"hc", 2, 1}, {"mreq-apply", 2, 2}}; !reflect.DeepEqual(all, want) {
+		t.Errorf("skills = %+v\nwant %+v", all, want)
+	}
+
+	opus, err := s.Skills(Filter{Models: []string{"opus"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []CallRow{{"hc", 1, 1}, {"mreq-apply", 1, 1}}; !reflect.DeepEqual(opus, want) {
+		t.Errorf("skills of opus = %+v\nwant %+v", opus, want)
+	}
+
+	none, err := s.Skills(Filter{Sources: []string{SourceCodex}})
+	if err != nil || none == nil || len(none) != 0 {
+		t.Errorf("skills of codex = %#v, err = %v; want an empty list that is not nil", none, err)
+	}
+}
+
+func TestFilterBySkillKeepsTheRequestsThatUsedIt(t *testing.T) {
+	s := seedSkills(t)
+	for _, tt := range []struct {
+		name   string
+		filter Filter
+		want   int64 // output tokens: a 10, c 30, f 600
+	}{
+		{"mreq-apply", Filter{Skills: []string{"mreq-apply"}}, 40},
+		{"hc", Filter{Skills: []string{"hc"}}, 610},
+		{"with another dimension", Filter{Skills: []string{"mreq-apply"}, Models: []string{"haiku"}}, 30},
+		{"a skill nobody used", Filter{Skills: []string{"pdf"}}, 0},
+	} {
+		m, err := s.Totals(tt.filter)
+		if err != nil || m.Output != tt.want {
+			t.Errorf("%s: output = %d, err = %v; want %d", tt.name, m.Output, err, tt.want)
+		}
+	}
+}
+
+func TestSessionDetailListsTheSkillsOfTheSessionAndItsSubagents(t *testing.T) {
+	d, err := seedSkills(t).SessionDetail("claude-code:s1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// hc once by the session and once by its subagent, mreq-apply once by the session.
+	if want := []CallRow{{"hc", 2, 1}, {"mreq-apply", 1, 1}}; !reflect.DeepEqual(d.Skills, want) {
+		t.Errorf("skills = %+v\nwant %+v", d.Skills, want)
 	}
 }

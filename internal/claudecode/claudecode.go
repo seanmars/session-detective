@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"io"
+	"strings"
 	"time"
 
 	"session-detective/internal/store"
@@ -17,6 +18,7 @@ import (
 type Result struct {
 	Requests []store.Request
 	Tools    []store.ToolCall
+	Skills   []store.SkillUse
 	Sessions []store.Session
 	Skipped  []store.Skipped
 	Bytes    int64 // size of the complete lines that were read
@@ -25,6 +27,8 @@ type Result struct {
 
 type record struct {
 	Type        string `json:"type"`
+	UUID        string `json:"uuid"`
+	IsMeta      bool   `json:"isMeta"`
 	SessionID   string `json:"sessionId"`
 	Timestamp   string `json:"timestamp"`
 	RequestID   string `json:"requestId"`
@@ -54,13 +58,15 @@ type record struct {
 // "" when the transcript is a session's own or the type is not known.
 //
 // Parse reads only complete lines. A last line with no newline is still being written, so it is
-// left for the next call and not counted in Bytes and Lines.
+// left for the next call and not counted in Bytes and Lines. A skill command that no request has
+// answered yet is left for the next call too, with the lines after it.
 func Parse(r io.Reader, path string, firstLine int, agentType string) (Result, error) {
 	var res Result
 	seen := map[string]bool{}
 	sessions := map[string]*store.Session{}
 	var order []string // session IDs, first seen first
 	customTitle := map[string]bool{}
+	var typed []typedSkill // skill commands that wait for the request that answers them
 
 	reader := bufio.NewReaderSize(r, 1<<20)
 	for {
@@ -107,6 +113,10 @@ func Parse(r io.Reader, path string, firstLine int, agentType string) (Result, e
 			}
 		}
 
+		if name := typedSkillName(rec); name != "" {
+			typed = append(typed, typedSkill{name: name, id: rec.UUID, bytes: res.Bytes - int64(len(line)), lines: res.Lines - 1})
+		}
+
 		// "<synthetic>" marks a message that Claude Code wrote itself: no API request was made.
 		if rec.Type != "assistant" || rec.Message.Model == "<synthetic>" {
 			continue
@@ -132,6 +142,9 @@ func Parse(r io.Reader, path string, firstLine int, agentType string) (Result, e
 		// calls of a request are on its later records: they are read before the request is deduplicated.
 		for _, call := range toolUses(rec.Message.Content) {
 			res.Tools = append(res.Tools, store.ToolCall{ID: call.ID, Source: store.SourceClaudeCode, RequestID: id, Name: call.Name})
+			if name := call.skill(); name != "" {
+				res.Skills = append(res.Skills, store.SkillUse{ID: call.ID, Source: store.SourceClaudeCode, RequestID: id, Name: name})
+			}
 		}
 
 		// One API response is written as several records that carry the same usage: keep the first.
@@ -139,6 +152,14 @@ func Parse(r io.Reader, path string, firstLine int, agentType string) (Result, e
 			continue
 		}
 		seen[id] = true
+
+		// The user types a skill command to the session itself, so a subagent's request does not answer it.
+		if !rec.IsSidechain {
+			for _, t := range typed {
+				res.Skills = append(res.Skills, store.SkillUse{ID: t.id, Source: store.SourceClaudeCode, RequestID: id, Name: t.name})
+			}
+			typed = nil
+		}
 
 		at, _ := time.Parse(time.RFC3339Nano, rec.Timestamp) // zero when missing or malformed
 		agent := text(agentType)                             // NULL for a subagent of an unknown type
@@ -165,13 +186,58 @@ func Parse(r io.Reader, path string, firstLine int, agentType string) (Result, e
 	for _, id := range order {
 		res.Sessions = append(res.Sessions, *sessions[id])
 	}
+	if len(typed) > 0 {
+		res.Bytes, res.Lines = typed[0].bytes, typed[0].lines
+	}
 	return res, nil
 }
 
+// typedSkill is a skill command that the user typed, and where its record starts in the input.
+type typedSkill struct {
+	name  string
+	id    string
+	bytes int64 // size of the lines before the record
+	lines int   // number of the lines before the record
+}
+
+// typedSkillName returns the name of the skill whose command the user typed in rec, or "".
+//
+// The record of a typed skill or custom command holds "<command-message>" first. The record of a
+// built-in command such as /clear holds "<command-name>" first: it is no skill.
+func typedSkillName(rec record) string {
+	if rec.Type != "user" || rec.IsMeta || rec.IsSidechain || rec.UUID == "" ||
+		!bytes.HasPrefix(rec.Message.Content, []byte(`"<command-message>`)) {
+		return ""
+	}
+	var content string
+	if json.Unmarshal(rec.Message.Content, &content) != nil {
+		return ""
+	}
+	_, rest, found := strings.Cut(content, "<command-name>")
+	name, _, closed := strings.Cut(rest, "</command-name>")
+	if !found || !closed {
+		return ""
+	}
+	return strings.TrimPrefix(strings.TrimSpace(name), "/")
+}
+
 type toolUse struct {
-	Type string `json:"type"`
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	Type  string          `json:"type"`
+	ID    string          `json:"id"`
+	Name  string          `json:"name"`
+	Input json.RawMessage `json:"input"`
+}
+
+// skill returns the name of the skill that a call of the Skill tool uses, or "" for another tool.
+func (u toolUse) skill() string {
+	if u.Name != "Skill" {
+		return ""
+	}
+	var input struct {
+		Skill string `json:"skill"`
+	}
+	json.Unmarshal(u.Input, &input) // the name stays "" when the input has another form
+	return input.Skill
 }
 
 // toolUses returns the tool_use blocks of a message's content that have an ID and a name.

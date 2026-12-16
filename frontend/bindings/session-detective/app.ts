@@ -47,6 +47,13 @@ export function Sessions(filter: store$0.Filter): $CancellablePromise<store$0.Se
 }
 
 /**
+ * Skills returns how often each skill was used by the filtered requests, the most used first.
+ */
+export function Skills(filter: store$0.Filter): $CancellablePromise<store$0.CallRow[] | null> {
+    return $Call.ByID(1344618855, filter);
+}
+
+/**
  * SkippedCount returns how many source records were left out because they could not be parsed.
  */
 export function SkippedCount(): $CancellablePromise<number> {
@@ -56,7 +63,7 @@ export function SkippedCount(): $CancellablePromise<number> {
 /**
  * Tools returns how often each tool was called by the filtered requests, the most called first.
  */
-export function Tools(filter: store$0.Filter): $CancellablePromise<store$0.ToolRow[] | null> {
+export function Tools(filter: store$0.Filter): $CancellablePromise<store$0.CallRow[] | null> {
     return $Call.ByID(2231704868, filter);
 }
 

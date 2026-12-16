@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import {computed, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue'
-import {Breakdown, Refresh, Sessions, SkippedCount, Tools, Totals} from '../bindings/session-detective/app'
+import {Breakdown, Refresh, Sessions, SkippedCount, Skills, Tools, Totals} from '../bindings/session-detective/app'
 import type * as store from '../bindings/session-detective/internal/store'
 import Facet, {type FacetItem} from './components/Facet.vue'
 import SessionDrawer from './components/SessionDrawer.vue'
@@ -20,7 +20,8 @@ const totals = ref<Measures | null>(null)
 const byDay = ref<Row[]>([])
 const dayDomain = ref({first: '', last: ''}) // the first and the last day of all the data
 const byDimension = reactive<Record<string, Row[]>>({})
-const tools = ref<store.ToolRow[]>([])
+const tools = ref<store.CallRow[]>([])
+const skills = ref<store.CallRow[]>([])
 const sessions = ref<store.SessionRow[]>([])
 const skipped = ref(0)
 const open = ref<store.SessionRow | null>(null)
@@ -95,16 +96,24 @@ const chips = computed(() => {
   for (const key of filter.tools) {
     out.push({label: `Tool: ${key}`, remove: () => toggle(filter, 'tools', key)})
   }
+  for (const key of filter.skills) {
+    out.push({label: `Skill: ${key}`, remove: () => toggle(filter, 'skills', key)})
+  }
   return out
 })
 
-// A dimension's list shows the chosen measure. The tool list shows how often each tool was called.
+// A dimension's list shows the chosen measure. The tool and skill lists show how often each one was used.
 const dimensionItems = (name: string): FacetItem[] =>
     (byDimension[name] ?? []).map(row => ({key: row.key, value: row[measure.value], detail: row}))
 const toolItems = computed<FacetItem[]>(() => tools.value.map(t => ({
   key: t.key,
   value: t.calls,
   hint: `${t.key}: 呼叫 ${exact(t.calls)} 次, 在 ${exact(t.sessions)} 個 session 中`,
+})))
+const skillItems = computed<FacetItem[]>(() => skills.value.map(s => ({
+  key: s.key,
+  value: s.calls,
+  hint: `${s.key}: 使用 ${exact(s.calls)} 次, 在 ${exact(s.sessions)} 個 session 中`,
 })))
 
 // Source sits beside the timeline. The other dimensions are in the rail beside the sessions.
@@ -120,13 +129,14 @@ async function load() {
   loading.value = true
   try {
     const snapshot: Filter = JSON.parse(JSON.stringify(filter))
-    const [total, days, allDays, skippedCount, sessionRows, toolRows, ...perDimension] = await Promise.all([
+    const [total, days, allDays, skippedCount, sessionRows, toolRows, skillRows, ...perDimension] = await Promise.all([
       Totals(snapshot),
       Breakdown(withoutDates(snapshot), 'day'),
       Breakdown(emptyFilter(), 'day'),
       SkippedCount(),
       Sessions(snapshot),
       Tools(without(snapshot, 'tools')),
+      Skills(without(snapshot, 'skills')),
       ...dimensions.map(d => Breakdown(without(snapshot, d.field), d.name)),
     ])
     if (mine !== latest) return // a newer filter is already loading
@@ -137,6 +147,7 @@ async function load() {
     skipped.value = skippedCount
     sessions.value = sessionRows ?? []
     tools.value = toolRows ?? []
+    skills.value = skillRows ?? []
     dimensions.forEach((d, i) => byDimension[d.name] = perDimension[i] ?? [])
     // The open session may not be in the new list.
     if (open.value && !sessions.value.some(s => s.id === open.value!.id)) open.value = null
@@ -239,6 +250,8 @@ const onClear = (field: ListField) => filter[field] = []
                :order="d.name === 'cliVersion' ? 'newest' : d.name === 'effort' ? 'keys' : 'largest'"
                :selected="filter[d.field]" :title="d.label"
                @clear="onClear(d.field)" @toggle="onToggle(d.field, $event)"/>
+        <Facet :items="skillItems" :selected="filter.skills" order="largest" title="Skill 使用次數"
+               @clear="onClear('skills')" @toggle="onToggle('skills', $event)"/>
         <Facet :items="toolItems" :selected="filter.tools" order="largest" title="Tool 呼叫次數"
                @clear="onClear('tools')" @toggle="onToggle('tools', $event)"/>
       </nav>

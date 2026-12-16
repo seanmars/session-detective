@@ -95,11 +95,19 @@ func (a *App) SkippedCount() (int, error) {
 }
 
 // Tools returns how often each tool was called by the filtered requests, the most called first.
-func (a *App) Tools(filter store.Filter) ([]store.ToolRow, error) {
+func (a *App) Tools(filter store.Filter) ([]store.CallRow, error) {
 	if a.openErr != nil {
 		return nil, a.openErr
 	}
 	return a.st.Tools(filter)
+}
+
+// Skills returns how often each skill was used by the filtered requests, the most used first.
+func (a *App) Skills(filter store.Filter) ([]store.CallRow, error) {
+	if a.openErr != nil {
+		return nil, a.openErr
+	}
+	return a.st.Skills(filter)
 }
 
 // Sessions returns the sessions that have a filtered request, the most recently active first.

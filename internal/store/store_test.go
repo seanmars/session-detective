@@ -303,3 +303,38 @@ func TestAStoreFromBeforeToolCallsReadsItsSourcesAgain(t *testing.T) {
 		t.Errorf("watermark = %+v, want it kept", w)
 	}
 }
+
+func TestAStoreFromBeforeSkillUsesReadsItsSourcesAgain(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.SetMaxOpenConns(1)
+	t.Cleanup(func() { db.Close() })
+	// A store that already records tool calls, and has no skill_use table yet.
+	if _, err := db.Exec(oldSchema + `CREATE TABLE tool_call (id TEXT PRIMARY KEY, request_id TEXT NOT NULL, name TEXT NOT NULL);
+		ALTER TABLE request ADD COLUMN agent TEXT;`); err != nil {
+		t.Fatal(err)
+	}
+	if err := setUp(db); err != nil {
+		t.Fatal(err)
+	}
+	s := &Store{db: db}
+	if w, _ := s.Watermark("a.jsonl"); w != (Watermark{}) {
+		t.Errorf("watermark = %+v, want it cleared", w)
+	}
+	uses := []SkillUse{{ID: "u", Source: SourceClaudeCode, RequestID: "a", Name: "hc"}}
+	for range 2 {
+		if err := s.InsertSkillUses(uses); err != nil {
+			t.Fatalf("the skill_use table must exist after the upgrade: %v", err)
+		}
+	}
+	var rows int
+	var id, request string
+	if err := db.QueryRow(`SELECT count(*), min(id), min(request_id) FROM skill_use`).Scan(&rows, &id, &request); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 1 || id != "claude-code:u" || request != "claude-code:a" {
+		t.Errorf("rows = %d, id = %q, request = %q", rows, id, request)
+	}
+}

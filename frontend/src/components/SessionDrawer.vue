@@ -50,7 +50,11 @@ function duration(first: number, last: number): string {
 const name = (s: store.SessionRow) => s.title || s.id.slice(s.source.length + 1)
 const columns = measures.filter(m => m.key !== 'sessions')
 const hasSubagents = (d: store.SessionDetail) => d.withSubagents.requests > d.self.requests
-const tools = computed(() => detail.value?.tools ?? [])
+// The lists of counts under the tables. A list with no row is left out.
+const counts = computed(() => [
+  {title: 'Skill 使用次數', rows: detail.value?.skills ?? []},
+  {title: 'Tool 呼叫次數', rows: detail.value?.tools ?? []},
+].filter(list => list.rows.length))
 </script>
 
 <template>
@@ -115,14 +119,14 @@ const tools = computed(() => detail.value?.tools ?? [])
         </tbody>
       </table>
 
-      <template v-if="tools.length">
-        <h3>Tool 呼叫次數</h3>
+      <template v-for="list in counts" :key="list.title">
+        <h3>{{ list.title }}</h3>
         <table class="tools">
           <tbody>
-          <tr v-for="tool in tools" :key="tool.key">
-            <td>{{ tool.key }}</td>
-            <td class="num">{{ exact(tool.calls) }}</td>
-            <td class="share"><span :style="{width: (tool.calls / tools[0].calls * 100) + '%'}"></span></td>
+          <tr v-for="row in list.rows" :key="row.key">
+            <td>{{ row.key }}</td>
+            <td class="num">{{ exact(row.calls) }}</td>
+            <td class="share"><span :style="{width: (row.calls / list.rows[0].calls * 100) + '%'}"></span></td>
           </tr>
           </tbody>
         </table>
@@ -255,7 +259,7 @@ td:first-child {
   display: block;
 }
 
-/* The tool list: the name, the count, and a bar against the most called tool. */
+/* A list of counts: the name, the count, and a bar against the largest count of the list. */
 .tools td {
   padding: 5px 0 5px 12px;
 }

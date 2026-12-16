@@ -53,6 +53,16 @@ CREATE TABLE IF NOT EXISTS tool_call (
 CREATE INDEX IF NOT EXISTS tool_call_request ON tool_call (request_id);
 CREATE INDEX IF NOT EXISTS tool_call_name ON tool_call (name);
 
+-- One row per use of a skill. A request uses a skill when it calls the Skill tool,
+-- or when it is the first request after the user typed the skill's command.
+CREATE TABLE IF NOT EXISTS skill_use (
+	id         TEXT PRIMARY KEY, -- prefixed with the source
+	request_id TEXT NOT NULL,    -- request.id of the request that used the skill
+	name       TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS skill_use_request ON skill_use (request_id);
+CREATE INDEX IF NOT EXISTS skill_use_name ON skill_use (name);
+
 CREATE TABLE IF NOT EXISTS skipped (
 	source TEXT NOT NULL,
 	path   TEXT NOT NULL,
@@ -106,6 +116,14 @@ type ToolCall struct {
 	Name      string
 }
 
+// SkillUse is one use of a skill, by a request.
+type SkillUse struct {
+	ID        string // unique within Source
+	Source    string
+	RequestID string // Request.ID of the request that used the skill
+	Name      string
+}
+
 // Skipped is one source record that an adapter could not parse and left out.
 type Skipped struct {
 	Source string
@@ -135,10 +153,10 @@ func Open(path string) (*Store, error) {
 
 // setUp creates the schema, and upgrades a store that an older version of the app made.
 func setUp(db *sql.DB) error {
-	// A store from before tool calls were recorded has requests and no tool_call table.
-	var beforeToolCalls bool
+	// A store from before tool calls or skill uses were recorded has requests and not both of their tables.
+	var beforeCalls bool
 	err := db.QueryRow(`SELECT (SELECT count(*) FROM sqlite_master WHERE name = 'request') > 0
-		AND (SELECT count(*) FROM sqlite_master WHERE name = 'tool_call') = 0`).Scan(&beforeToolCalls)
+		AND (SELECT count(*) FROM sqlite_master WHERE name IN ('tool_call', 'skill_use')) < 2`).Scan(&beforeCalls)
 	if err != nil {
 		return err
 	}
@@ -148,8 +166,8 @@ func setUp(db *sql.DB) error {
 	if err := addAgentColumn(db); err != nil {
 		return fmt.Errorf("upgrade schema: %w", err)
 	}
-	if beforeToolCalls {
-		// The next ingest reads every source file again and finds the tool calls in it.
+	if beforeCalls {
+		// The next ingest reads every source file again and finds the tool calls and the skill uses in it.
 		if _, err := db.Exec(`DELETE FROM watermark`); err != nil {
 			return fmt.Errorf("upgrade schema: %w", err)
 		}
@@ -259,6 +277,28 @@ func (s *Store) InsertToolCalls(calls []ToolCall) error {
 	for _, c := range calls {
 		if _, err := stmt.Exec(key(c.Source, c.ID), key(c.Source, c.RequestID), c.Name); err != nil {
 			return fmt.Errorf("insert tool call %s: %w", c.ID, err)
+		}
+	}
+	return tx.Commit()
+}
+
+// InsertSkillUses adds the skill uses that the store does not hold yet.
+func (s *Store) InsertSkillUses(uses []SkillUse) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	stmt, err := tx.Prepare(`INSERT OR IGNORE INTO skill_use VALUES (?,?,?)`)
+	if err != nil {
+		return err
+	}
+	defer stmt.Close()
+
+	for _, u := range uses {
+		if _, err := stmt.Exec(key(u.Source, u.ID), key(u.Source, u.RequestID), u.Name); err != nil {
+			return fmt.Errorf("insert skill use %s: %w", u.ID, err)
 		}
 	}
 	return tx.Commit()
