@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import {computed, ref} from 'vue'
-import {store} from '../../wailsjs/go/models'
+import type * as store from '../../bindings/session-detective/internal/store'
 import {exact, sourceLabel} from '../usage'
 
 // The sessions behind the charts. A click on a column heading sorts by it; a click on a row opens the session.

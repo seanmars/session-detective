@@ -1,13 +1,13 @@
 <script lang="ts" setup>
 import {computed, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue'
-import {Breakdown, Refresh, Sessions, SkippedCount, Tools, Totals} from '../wailsjs/go/main/App'
-import {store} from '../wailsjs/go/models'
+import {Breakdown, Refresh, Sessions, SkippedCount, Tools, Totals} from '../bindings/session-detective/app'
+import type * as store from '../bindings/session-detective/internal/store'
 import Facet, {type FacetItem} from './components/Facet.vue'
 import SessionDrawer from './components/SessionDrawer.vue'
 import SessionLedger from './components/SessionLedger.vue'
 import Timeline from './components/Timeline.vue'
 import {
-  addDays, daysIn, dimensions, emptyFilter, exact, type Filter, type ListField, localDay, type MeasureKey, measureLabel,
+  addDays, daysIn, dimensions, emptyFilter, errorText, exact, type Filter, type ListField, localDay, type MeasureKey, measureLabel,
   type Measures, measures, type Row, short, sourceLabel, sources, toggle, tooltip, without, withoutDates,
 } from './usage'
 import {nextTheme, theme, themeLabel} from './theme'
@@ -122,18 +122,18 @@ async function load() {
     ])
     if (mine !== latest) return // a newer filter is already loading
     totals.value = total
-    byDay.value = days
-    const known = allDays.map(r => r.key).filter(key => /^\d{4}-/.test(key))
+    byDay.value = days ?? []
+    const known = (allDays ?? []).map(r => r.key).filter(key => /^\d{4}-/.test(key))
     dayDomain.value = {first: known[0] ?? '', last: known[known.length - 1] ?? ''}
     skipped.value = skippedCount
-    sessions.value = sessionRows
-    tools.value = toolRows
-    dimensions.forEach((d, i) => byDimension[d.name] = perDimension[i])
+    sessions.value = sessionRows ?? []
+    tools.value = toolRows ?? []
+    dimensions.forEach((d, i) => byDimension[d.name] = perDimension[i] ?? [])
     // The open session may not be in the new list.
-    if (open.value && !sessionRows.some(s => s.id === open.value!.id)) open.value = null
+    if (open.value && !sessions.value.some(s => s.id === open.value!.id)) open.value = null
     error.value = ''
   } catch (e) {
-    error.value = String(e)
+    error.value = errorText(e)
   } finally {
     if (mine === latest) loading.value = false
   }
@@ -147,7 +147,7 @@ async function refresh() {
     status.value = (summary.requestsAdded ? `已匯入 ${exact(summary.requestsAdded)} 個新 request` : '已匯入, 沒有新資料')
         + (unread ? `. ${unread} 個檔案無法讀取, 下次匯入會再試` : '')
   } catch (e) {
-    error.value = String(e)
+    error.value = errorText(e)
     status.value = ''
   }
   importing.value = false

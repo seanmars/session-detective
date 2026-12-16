@@ -1,8 +1,8 @@
 <script lang="ts" setup>
-import {onBeforeUnmount, onMounted, ref, watch} from 'vue'
-import {SessionDetail} from '../../wailsjs/go/main/App'
-import {store} from '../../wailsjs/go/models'
-import {exact, measures, sourceLabel} from '../usage'
+import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
+import {SessionDetail} from '../../bindings/session-detective/app'
+import type * as store from '../../bindings/session-detective/internal/store'
+import {errorText, exact, measures, sourceLabel} from '../usage'
 
 // The usage of one session, in a panel beside the list: the list stays where it was.
 const props = defineProps<{ session: store.SessionRow }>()
@@ -18,7 +18,7 @@ async function load() {
   try {
     detail.value = await SessionDetail(props.session.id)
   } catch (e) {
-    error.value = String(e)
+    error.value = errorText(e)
   }
 }
 
@@ -50,6 +50,7 @@ function duration(first: number, last: number): string {
 const name = (s: store.SessionRow) => s.title || s.id.slice(s.source.length + 1)
 const columns = measures.filter(m => m.key !== 'sessions')
 const hasSubagents = (d: store.SessionDetail) => d.withSubagents.requests > d.self.requests
+const tools = computed(() => detail.value?.tools ?? [])
 </script>
 
 <template>
@@ -114,14 +115,14 @@ const hasSubagents = (d: store.SessionDetail) => d.withSubagents.requests > d.se
         </tbody>
       </table>
 
-      <template v-if="detail.tools.length">
+      <template v-if="tools.length">
         <h3>Tool 呼叫次數</h3>
         <table class="tools">
           <tbody>
-          <tr v-for="tool in detail.tools" :key="tool.key">
+          <tr v-for="tool in tools" :key="tool.key">
             <td>{{ tool.key }}</td>
             <td class="num">{{ exact(tool.calls) }}</td>
-            <td class="share"><span :style="{width: (tool.calls / detail.tools[0].calls * 100) + '%'}"></span></td>
+            <td class="share"><span :style="{width: (tool.calls / tools[0].calls * 100) + '%'}"></span></td>
           </tr>
           </tbody>
         </table>

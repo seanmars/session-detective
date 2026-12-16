@@ -50,8 +50,10 @@ go.work.sum
 vendor/
 
 # Wails (build/ holds tracked app assets; only its output is ignored)
-build/bin/
+.task/
 frontend/dist/
+build/linux/appimage/build/
+build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
 
 # Environment
 .env

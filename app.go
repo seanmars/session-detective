@@ -9,9 +9,11 @@ import (
 
 	"session-detective/internal/ingest"
 	"session-detective/internal/store"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-// App holds the methods that the frontend calls through the Wails binding.
+// App is the Wails service whose methods the frontend calls through the bindings.
 type App struct {
 	st      *store.Store
 	openErr error // why the store could not be opened; every method returns it
@@ -23,15 +25,18 @@ func NewApp() *App {
 	return &App{}
 }
 
-// startup opens the app's own store. The sources are never written to.
-func (a *App) startup(ctx context.Context) {
+// ServiceStartup opens the app's own store. The sources are never written to.
+// A store that cannot be opened does not stop the app: every method returns the error.
+func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOptions) error {
 	a.st, a.openErr = openStore()
+	return nil
 }
 
-func (a *App) shutdown(ctx context.Context) {
+func (a *App) ServiceShutdown() error {
 	if a.st != nil {
-		a.st.Close()
+		return a.st.Close()
 	}
+	return nil
 }
 
 func openStore() (*store.Store, error) {

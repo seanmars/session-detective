@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=Session Detective
+Comment=Shows the token usage of Claude Code, Codex and Antigravity sessions
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/session-detective %u
+Terminal=false
+Type=Application
+Icon=session-detective
+Categories=Utility;
+StartupWMClass=session-detective
+
+ 

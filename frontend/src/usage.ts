@@ -1,5 +1,5 @@
 import {reactive} from 'vue'
-import {store} from '../wailsjs/go/models'
+import type * as store from '../bindings/session-detective/internal/store'
 
 export type Row = store.Row
 export type Measures = store.Measures
@@ -73,6 +73,8 @@ const compact = new Intl.NumberFormat('en', {notation: 'compact', maximumFractio
 const full = new Intl.NumberFormat('en')
 
 export const short = (n: number) => compact.format(n)
+export const errorText = (e: unknown) => e instanceof Error ? e.message : String(e)
+
 export const exact = (n: number) => full.format(n)
 
 // The local date as YYYY-MM-DD: the store groups by the local date too.
